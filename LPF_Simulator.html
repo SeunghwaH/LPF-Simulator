@@ -1,0 +1,2594 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LPF Simulator</title>
+<style>
+  :root,
+  [data-theme="light"] {
+    --bg: #e7e8eb;
+    --panel: #f3f4f6;
+    --panel-2: #ebedf0;
+    --border: #d4d6dc;
+    --border-strong: #bec2ca;
+    --text: #1f1f22;
+    --text-soft: #4a4a50;
+    --muted: #686870;
+    --accent: #4E95D9;
+    --accent-hover: #3c82c6;
+    --accent-soft: rgba(78, 149, 217, 0.13);
+    --raw: #8e9099;
+    --lpf: #4E95D9;
+    --mov: #e07b24;
+    --green: #16a34a;
+    --warn: #d97706;
+    --red: #dc2626;
+    --canvas-bg: #f6f7f8;
+    --grid: #e3e5e9;
+    --axis-text: #686870;
+    --formula-bg: #e8eaee;
+    --formula-text: #36363c;
+    --roi-fill: rgba(78, 149, 217, 0.11);
+    --crosshair: rgba(31, 31, 34, 0.35);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+
+  /* Pure neutral Metallic Gray dark mode */
+  [data-theme="dark"] {
+    --bg: #141414;
+    --panel: #1c1c1c;
+    --panel-2: #242424;
+    --border: #333333;
+    --border-strong: #484848;
+    --text: #ebebeb;
+    --text-soft: #cccccc;
+    --muted: #929292;
+    --accent: #4E95D9;
+    --accent-hover: #62a5e4;
+    --accent-soft: rgba(78, 149, 217, 0.18);
+    --raw: #7c7c7c;
+    --lpf: #4E95D9;
+    --mov: #f59e0b;
+    --green: #34d399;
+    --warn: #f59e0b;
+    --red: #f87171;
+    --canvas-bg: #171717;
+    --grid: #282828;
+    --axis-text: #969696;
+    --formula-bg: #181818;
+    --formula-text: #d4d4d4;
+    --roi-fill: rgba(78, 149, 217, 0.14);
+    --crosshair: rgba(235, 235, 235, 0.35);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    flex-wrap: wrap; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand-logo { height: 28px; width: auto; display: block; object-fit: contain; }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.25px; color: var(--text); }
+
+  .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  button, select, input[type="number"], input[type="text"] {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; font-size: 12.5px; font-family: inherit;
+  }
+  button { cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s; }
+  button:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  button.xs { padding: 3px 8px; font-size: 11.5px; }
+
+  .theme-switch {
+    display: inline-flex; align-items: center;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 2px; gap: 2px;
+  }
+  .theme-switch button {
+    border: none; background: transparent; color: var(--muted);
+    padding: 4px 10px; font-size: 12px; font-weight: 500; border-radius: 5px;
+  }
+  .theme-switch button:hover { color: var(--text); background: transparent; }
+  .theme-switch button.active { background: var(--accent); color: #ffffff; font-weight: 600; }
+  .theme-switch .sep { color: var(--border-strong); font-size: 11px; user-select: none; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    min-height: calc(100vh - 51px);
+  }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  aside {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 14px;
+    display: flex; flex-direction: column; gap: 12px;
+    overflow-y: auto;
+  }
+  .sidebar-footer {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--muted);
+    letter-spacing: 0.2px;
+  }
+
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .card h2 {
+    margin: 0 0 10px 0; font-size: 11.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .ctrl { margin-bottom: 10px; }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 4px;
+  }
+  .ctrl-head label { color: var(--text-soft); font-size: 12px; }
+  .ctrl-head .val { font-family: ui-monospace, Consolas, monospace; color: var(--accent); font-size: 12px; font-weight: 600; }
+  .ctrl-row { display: flex; gap: 6px; align-items: center; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 0; }
+  .num-sm { width: 84px; text-align: right; font-family: ui-monospace, Consolas, monospace; padding: 4px 6px; }
+
+  .formula-box {
+    background: var(--formula-bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px; font-family: ui-monospace, Consolas, monospace; font-size: 11px;
+    color: var(--formula-text); line-height: 1.55;
+  }
+  .code-bar {
+    display: flex; gap: 6px; align-items: center; margin-top: 8px;
+  }
+  .code-bar select { flex: 1; padding: 4px 8px; font-size: 11.5px; }
+  .code-bar button { padding: 4px 10px; font-size: 11.5px; white-space: nowrap; }
+
+  .dropzone {
+    border: 1.5px dashed var(--border-strong); border-radius: 8px;
+    padding: 11px 10px; text-align: center; cursor: pointer;
+    color: var(--muted); font-size: 12px; background: var(--panel);
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--accent); background: var(--accent-soft); color: var(--text);
+  }
+
+  .col-list-wrap {
+    margin-top: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 5px;
+    padding-right: 2px;
+  }
+  .col-btn {
+    text-align: left; padding: 6px 9px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    font-size: 12px;
+  }
+  .col-btn .col-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .col-btn .col-tag {
+    display: inline-block; min-width: 22px; text-align: center;
+    font-family: ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 600;
+    color: var(--muted); background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 0 4px; margin-right: 6px;
+  }
+  .col-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+  .col-btn.active .col-tag { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .col-btn .col-cnt { font-size: 11px; color: var(--muted); flex-shrink: 0; font-family: ui-monospace, Consolas, monospace; }
+
+  .seg-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .seg-group button { font-size: 12px; padding: 5px 8px; }
+
+  main {
+    padding: 14px 18px 28px 18px;
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-x: hidden;
+  }
+
+  .empty-state {
+    flex: 1; min-height: 460px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; background: var(--panel);
+    border: 1.5px dashed var(--border-strong); border-radius: 10px;
+    color: var(--muted); text-align: center; padding: 32px; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .empty-state:hover, .empty-state.drag { border-color: var(--accent); background: var(--accent-soft); }
+  .empty-state .es-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .empty-state .es-sub { font-size: 12.5px; color: var(--muted); max-width: 440px; }
+
+  #workspaceContent { display: none; flex-direction: column; gap: 14px; }
+  #workspaceContent.loaded { display: flex; }
+
+  .tabs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tab-btn { padding: 7px 14px; font-weight: 500; background: var(--panel); }
+  .perf-tag { margin-left: auto; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); }
+
+  .view-section { display: none; flex-direction: column; gap: 14px; }
+  .view-section.active { display: flex; }
+
+  .chart-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px 8px 14px;
+    box-shadow: var(--shadow);
+  }
+  .chart-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px; flex-wrap: wrap; gap: 8px;
+  }
+  .chart-title { font-weight: 600; font-size: 13.5px; }
+  .chart-sub { font-size: 11.5px; color: var(--muted); }
+  .legend { display: flex; gap: 12px; align-items: center; font-size: 12px; flex-wrap: wrap; }
+  .legend label { display: flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .swatch { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+
+  .toolbar-inline { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .y-ctrl-group {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 2px 6px;
+  }
+  .y-ctrl-group button { padding: 3px 7px; font-size: 11.5px; border: none; background: transparent; }
+  .y-ctrl-group button.active { background: var(--accent); color: #fff; }
+  .y-ctrl-group input { width: 66px; padding: 2px 5px; font-size: 11.5px; }
+
+  .cursor-bar {
+    display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; margin-bottom: 8px;
+    font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+  }
+  .cursor-bar.open { display: flex; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 999px; padding: 2px 9px; font-size: 11.5px;
+    font-family: ui-monospace, Consolas, monospace; color: var(--text-soft);
+  }
+  .peak-strip {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px;
+  }
+
+  .canvas-box { position: relative; width: 100%; }
+  .canvas-wrap {
+    position: relative; width: 100%; height: 375px; min-height: 180px;
+    border-radius: 4px; overflow: hidden;
+  }
+  .canvas-wrap.sm { height: 300px; min-height: 170px; }
+  .canvas-wrap.tall { height: 425px; min-height: 220px; }
+  canvas { width: 100%; height: 100%; display: block; background: var(--canvas-bg); }
+
+  .resize-handle {
+    height: 10px; cursor: ns-resize;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 2px; user-select: none;
+  }
+  .resize-handle::after {
+    content: "";
+    width: 38px; height: 3px; border-radius: 999px;
+    background: var(--border-strong);
+    transition: background 0.15s, width 0.15s;
+  }
+  .resize-handle:hover::after, .resize-handle.dragging::after {
+    background: var(--accent); width: 56px;
+  }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 1100px) { .grid-3 { grid-template-columns: 1fr; } }
+
+  table { width: 100%; border-collapse: collapse; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+  th { color: var(--muted); font-weight: 600; font-family: inherit; font-size: 11.5px; }
+  th:first-child, td:first-child { text-align: left; font-family: inherit; font-weight: 600; }
+  .good { color: var(--green); }
+  .warn { color: var(--warn); }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 900px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; box-shadow: var(--shadow);
+  }
+  .kpi .k { font-size: 11px; color: var(--muted); }
+  .kpi .v { font-size: 15.5px; font-weight: 600; font-family: ui-monospace, Consolas, monospace; margin-top: 2px; }
+  .kpi .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    display: none; align-items: center; justify-content: center; z-index: 50;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    width: min(460px, 92vw); padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .hint { font-size: 11.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <img class="brand-logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAyAAAAMgCAYAAADbcAZoAAAQAElEQVR4AezdB5xlZX038Gd3Z3tjWbawBZYmKCioIfYGKsYGduwaRRNjNDFGY4glvlmNJhohRmMvqFiigiVqlLVXNBZGBSkLbGErW9le3vtc2LDMlrlz59xznuecLx8uM3PvOc/zf77/6+78POWO3OsfAgQIECBAgAABAgQIlCQwMviHAIGKBExLgAABAgQIEGiegADSvJ5bMQECBAgQIECAAIHKBASQyuhNTIAAAQIECBBonoAVExBAvAcIECBAgAABAgQIEChNQAApjXrgRH4mQIAAAQIECBAg0DwBAaR5PbdiAgQIECBAgAABApUJCCCV0ZuYAAECBAg0T8CKCRAgIIB4DxAgQIAAAQIECBCov0AyKxRAkmmFQggQIECAAAECBAjUX0AAqX+PrXCggJ8JECBAgAABAgQqExBAKqM3MQECBJonYMUECBAgQEAA8R4gQIAAAQIECNRfwAoJJCMggCTTCoUQIECAAAECBAgQqL9A8wJI/XtqhQQIECBAgAABAgSSFRBAkm2NwgjUT8CKCBAgQIAAAQICiPcAAQIECBCov4AVEiBAIBkBASSZViiEAAECBAgQIECgfgJWNFBAABko4mcCBAgQIECAAAECBHomIID0jNbAAwX8TIAAAQIECBAgQEAA8R4gQIBA/QWskAABAgQIJCMggCTTCoUQIECAAAEC9ROwIgIEBgoIIANF/EyAAAECBAgQIECAQM8ESgsgPVuBgQkQIECAAAECBAgQyEZAAMmmVQol0LWAHQkQIECAAAECyQgIIMm0QiEECBAgUD8BKyJAgACBgQICyEARPxMgQIAAAQIECOQvYAXJCgggybZGYQQIECBAgAABAgTqJyCA1K+nA1fkZwIECBAgQIAAAQLJCAggybRCIQQI1E/AiggQIECAAIGBAgLIQBE/EyBAgAABAvkLWAEBAskKCCDJtkZhBAgQIECAAAECBPITGKxiAWQwIa8TIECAAAECBAgQIFCYgABSGKWBCAwU8DMBAgQIECBAgMBAAQFkoIifCRAgQCB/ASsgQIAAgWQFBJBkW6MwAgQIECBAgEB+AiomMJiAADKYkNcJECBAgAABAgQIEChMQAApjHLgQH4mQIAAAQIECBAgQGCggAAyUMTPBAjkL2AFBAgQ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" alt="P2l Logo" />
+    <h1>LPF Simulator</h1>
+  </div>
+  <div class="header-actions">
+    <button id="btnExportCsv" class="primary" disabled>CSV export</button>
+    <div class="theme-switch" role="group" aria-label="Theme">
+      <button id="btnThemeDark">Dark</button>
+      <span class="sep">|</span>
+      <button id="btnThemeLight" class="active">Light</button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <!-- 1. Dataset & Column Selector -->
+    <div class="card">
+      <h2>1. Dataset (CSV / XLSX)</h2>
+      <div class="dropzone" id="dropzone">
+        📂 Drop or click to open <b>CSV / TSV / XLSX</b><br/>
+        <span style="font-size:11px;">(Header + data; up to 3 empty top rows skipped)</span>
+        <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx" style="display:none" />
+      </div>
+      <div class="hint" id="datasetInfo" style="margin-top:7px;">No file loaded.</div>
+      <div class="col-list-wrap" id="colList"></div>
+    </div>
+
+    <!-- 2. Filter Parameters -->
+    <div class="card">
+      <h2>2. Filter Parameters</h2>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="lpfType">LPF Type</label>
+          <span class="val" id="lpfOrderTag">-20 dB/dec</span>
+        </div>
+        <select id="lpfType" style="width:100%">
+          <option value="rc1" selected>1st-Order RC LPF (IIR)</option>
+          <option value="bw2">2nd-Order Butterworth LPF (IIR)</option>
+        </select>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="medianWin">Median Pre-Filter (Spike Rejection)</label>
+        </div>
+        <select id="medianWin" style="width:100%">
+          <option value="0" selected>Off</option>
+          <option value="3">3-sample Median</option>
+          <option value="5">5-sample Median</option>
+          <option value="7">7-sample Median</option>
+          <option value="9">9-sample Median</option>
+        </select>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="tsInput">Sampling Time T<sub>s</sub> (s)</label>
+          <span class="val" id="fsDisplay">f<sub>s</sub> = 100.0 Hz</span>
+        </div>
+        <div class="ctrl-row">
+          <input type="number" id="tsInput" class="num-sm" style="width:100%" step="0.001" min="0.00001" value="0.01" />
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="fcSlider">LPF Cutoff Freq f<sub>c</sub> (Hz)</label>
+          <span class="val" id="fcDisplay">1.00 Hz</span>
+        </div>
+        <div class="ctrl-row">
+          <input type="range" id="fcSlider" min="-2" max="1.69897" step="0.005" value="0" />
+          <input type="number" id="fcInput" class="num-sm" step="0.05" min="0.01" max="50" value="1" />
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="maSlider">Moving Avg Window N (0 = Off)</label>
+          <span class="val" id="maDisplay">100 (1.00 s)</span>
+        </div>
+        <div class="ctrl-row">
+          <input type="range" id="maSlider" min="0" max="1000" step="1" value="100" />
+          <input type="number" id="maInput" class="num-sm" step="1" min="0" max="5000" value="100" />
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label>MovAvg Target</label>
+        </div>
+        <select id="maSource" style="width:100%">
+          <option value="lpf" selected>Apply to LPF output (LPF + MovAvg)</option>
+          <option value="raw">Apply directly to RAW signal</option>
+        </select>
+      </div>
+
+      <div class="formula-box" id="formulaBox"></div>
+      <div class="code-bar">
+        <select id="codeLang">
+          <option value="c">C / Embedded</option>
+          <option value="st">PLC (Structured Text)</option>
+          <option value="py">Python</option>
+        </select>
+        <button id="btnCopyCode">Copy Code</button>
+      </div>
+    </div>
+
+    <!-- 3. Analysis Range -->
+    <div class="card">
+      <h2>3. Analysis Range (Hist · Freq)</h2>
+      <div class="seg-group">
+        <button id="btnRoiFull" class="active">Full Range</button>
+        <button id="btnRoiRange">Custom Range</button>
+      </div>
+      <div id="roiRangeInputs" style="display:none;">
+        <div class="ctrl-head">
+          <label>Index Range</label>
+          <span class="val" id="roiLenDisplay"></span>
+        </div>
+        <div class="ctrl-row">
+          <input type="number" id="roiStart" class="num-sm" style="width:47%" min="0" value="0" />
+          <span style="color:var(--muted)">~</span>
+          <input type="number" id="roiEnd" class="num-sm" style="width:47%" min="1" value="0" />
+        </div>
+      </div>
+      <div class="hint" id="roiFullHint">Uses all samples for Histogram and Frequency domain analysis.</div>
+    </div>
+
+    <!-- 4. Series Visibility -->
+    <div class="card">
+      <h2>4. Visible Series</h2>
+      <div class="legend" style="flex-direction:column; align-items:flex-start; gap:7px;">
+        <label><input type="checkbox" id="chkRaw" checked /> <span class="swatch" style="background:var(--raw)"></span> RAW</label>
+        <label><input type="checkbox" id="chkLpf" checked /> <span class="swatch" style="background:var(--lpf)"></span> LPF</label>
+        <label><input type="checkbox" id="chkMov" checked /> <span class="swatch" style="background:var(--mov)"></span> LPF + MovAvg</label>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">made by Paul Hyun | AGPL License</div>
+  </aside>
+
+  <main>
+    <!-- Empty State before CSV import -->
+    <div class="empty-state" id="emptyState">
+      <div style="font-size:30px; opacity:0.75;">📂</div>
+      <div class="es-title">Import a CSV file to start analysis</div>
+      <div class="es-sub">
+        Drag & drop or click here to open a CSV / TSV / XLSX file. Column labels will appear in the left panel for real-time Time domain, Histogram, and Frequency domain evaluation.
+      </div>
+    </div>
+
+    <!-- Workspace Charts -->
+    <div id="workspaceContent">
+      <!-- KPI Strip -->
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="k">RAW → LPF Noise Reduction (Std Dev)</div>
+          <div class="v good" id="kpiLpfRed">-</div>
+          <div class="s" id="kpiLpfStd">-</div>
+        </div>
+        <div class="kpi">
+          <div class="k">RAW → LPF+MovAvg Noise Reduction</div>
+          <div class="v good" id="kpiMovRed">-</div>
+          <div class="s" id="kpiMovStd">-</div>
+        </div>
+        <div class="kpi">
+          <div class="k">Peak-to-Peak (RAW → LPF → MovAvg)</div>
+          <div class="v" id="kpiPP">-</div>
+          <div class="s">Based on active analysis range</div>
+        </div>
+        <div class="kpi">
+          <div class="k">Theoretical Group Delay</div>
+          <div class="v warn" id="kpiDelay">-</div>
+          <div class="s" id="kpiDelaySub">-</div>
+        </div>
+      </div>
+
+      <!-- View Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="all">All</button>
+        <button class="tab-btn" data-tab="time">Time domain</button>
+        <button class="tab-btn" data-tab="hist">Histogram</button>
+        <button class="tab-btn" data-tab="fft">Frequency domain</button>
+        <span class="perf-tag" id="perfTag">Compute: - ms</span>
+      </div>
+
+      <!-- TIME DOMAIN SECTION -->
+      <div class="view-section active" id="sec-time">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Time domain — RAW vs LPF vs LPF+MovAvg</div>
+              <div class="chart-sub">Wheel: X zoom · Wheel on Y-axis (or Shift+Wheel): Y zoom · Drag: Zoom · Alt+Click (or Cursors): A/B Δt</div>
+            </div>
+            <div class="toolbar-inline">
+              <span id="timeHoverReadout" style="font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:var(--muted);"></span>
+              <button id="btnCursorMode" class="xs" title="Place A/B cursors to measure Δt and Δy">Cursors A/B</button>
+              <button id="btnZoomToRoi" class="xs" title="Set current zoomed X window as Analysis Range">Use Zoom as Range</button>
+              <div class="y-ctrl-group">
+                <span class="hint" style="margin-right:2px;">Y-Axis</span>
+                <button id="btnYAuto" class="active">Auto</button>
+                <button id="btnYManual">Manual</button>
+                <input type="number" id="yMinInput" step="any" placeholder="Min" disabled />
+                <span class="hint">~</span>
+                <input type="number" id="yMaxInput" step="any" placeholder="Max" disabled />
+              </div>
+              <button id="btnZoomReset" class="xs">Reset</button>
+              <button class="xs btn-png" data-canvas="cvTimeFull" data-name="time_domain">PNG</button>
+            </div>
+          </div>
+          <div class="cursor-bar" id="cursorBar">
+            <span id="cursorSummary">Click on chart to place Cursor A and Cursor B.</span>
+            <button id="btnClearCursors" class="xs">Clear Cursors</button>
+          </div>
+          <div class="canvas-box">
+            <div class="canvas-wrap tall"><canvas id="cvTimeFull"></canvas></div>
+            <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Detail View</div>
+              <div class="chart-sub">Inspect transient response and filter lag over a specific time window</div>
+            </div>
+            <div class="toolbar-inline">
+              <span id="zoomHoverReadout" style="font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:var(--muted);"></span>
+              <label class="hint">Start (s)</label>
+              <input type="number" id="trStart" class="num-sm" style="width:68px" step="0.5" value="0" />
+              <label class="hint">End (s)</label>
+              <input type="number" id="trEnd" class="num-sm" style="width:68px" step="0.5" value="5" />
+              <button class="xs btn-png" data-canvas="cvTimeZoom" data-name="detail_view">PNG</button>
+            </div>
+          </div>
+          <div class="canvas-box">
+            <div class="canvas-wrap sm"><canvas id="cvTimeZoom"></canvas></div>
+            <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTOGRAM SECTION -->
+      <div class="view-section active" id="sec-hist">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Statistics Summary (Analysis Range)</div>
+              <div class="chart-sub">Recalculated in real time on parameter changes</div>
+            </div>
+            <div class="toolbar-inline">
+              <label class="hint">Bins</label>
+              <input type="number" id="histBins" class="num-sm" style="width:68px" min="5" max="150" value="35" />
+              <label class="hint" style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" id="histSameAxis" checked /> Shared X-Axis
+              </label>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Signal</th>
+                  <th>Samples</th>
+                  <th>Min</th>
+                  <th>Max</th>
+                  <th>P-P (Max-Min)</th>
+                  <th>Average</th>
+                  <th>Variance</th>
+                  <th>Std Dev (σ)</th>
+                  <th>Noise Reduction</th>
+                </tr>
+              </thead>
+              <tbody id="statsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title" style="color:var(--raw);">Histogram : RAW</div>
+              <button class="xs btn-png" data-canvas="cvHistRaw" data-name="histogram_raw">PNG</button>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-wrap sm"><canvas id="cvHistRaw"></canvas></div>
+              <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title" style="color:var(--lpf);">Histogram : LPF</div>
+              <button class="xs btn-png" data-canvas="cvHistLpf" data-name="histogram_lpf">PNG</button>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-wrap sm"><canvas id="cvHistLpf"></canvas></div>
+              <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title" style="color:var(--mov);">Histogram : LPF + MovAvg</div>
+              <button class="xs btn-png" data-canvas="cvHistMov" data-name="histogram_movavg">PNG</button>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-wrap sm"><canvas id="cvHistMov"></canvas></div>
+              <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FREQUENCY DOMAIN SECTION -->
+      <div class="view-section active" id="sec-fft">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Frequency domain — |G(f)| Spectrum</div>
+              <div class="chart-sub" id="fftMeta">N=4096 · Δf = 0.02441 Hz · Dashed line: Cutoff Freq f<sub>c</sub></div>
+            </div>
+            <div class="toolbar-inline">
+              <label class="hint">FFT N</label>
+              <select id="fftSize">
+                <option value="512">512</option>
+                <option value="1024">1024</option>
+                <option value="2048">2048</option>
+                <option value="4096" selected>4096</option>
+                <option value="8192">8192</option>
+                <option value="16384">16384</option>
+              </select>
+              <label class="hint">Window</label>
+              <select id="fftWindow">
+                <option value="rect" selected>Rectangular</option>
+                <option value="hann">Hann</option>
+              </select>
+              <label class="hint">Y-Scale</label>
+              <select id="fftScale">
+                <option value="linear" selected>Linear |G|</option>
+                <option value="db">dB (20·log10)</option>
+              </select>
+              <label class="hint">Max Freq (Hz)</label>
+              <input type="number" id="fftMaxFreq" class="num-sm" style="width:72px" step="1" min="0.5" value="25" />
+              <label class="hint" style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" id="fftZeroDc" checked /> Remove DC (0 Hz)
+              </label>
+              <button class="xs btn-png" data-canvas="cvFftOverlay" data-name="frequency_domain">PNG</button>
+            </div>
+          </div>
+          <div class="peak-strip" id="fftPeakStrip"></div>
+          <div class="canvas-box">
+            <div class="canvas-wrap tall"><canvas id="cvFftOverlay"></canvas></div>
+            <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title" style="color:var(--raw);">|G|_RAW</div>
+              <button class="xs btn-png" data-canvas="cvFftRaw" data-name="fft_raw">PNG</button>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-wrap sm"><canvas id="cvFftRaw"></canvas></div>
+              <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title" style="color:var(--lpf);">|G|_LPF</div>
+              <button class="xs btn-png" data-canvas="cvFftLpf" data-name="fft_lpf">PNG</button>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-wrap sm"><canvas id="cvFftLpf"></canvas></div>
+              <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title" style="color:var(--mov);">|G|_LPF+MovAvg</div>
+              <button class="xs btn-png" data-canvas="cvFftMov" data-name="fft_movavg">PNG</button>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-wrap sm"><canvas id="cvFftMov"></canvas></div>
+              <div class="resize-handle" title="Drag vertically to resize chart height"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- XLSX Sheet Picker Modal -->
+<div class="modal-bg" id="xlsxModal">
+  <div class="modal">
+    <div class="row-between">
+      <b id="xlsxTitle">Select XLSX Sheet</b>
+      <button id="btnCloseXlsx">✕</button>
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-head"><label>Sheet</label></div>
+      <select id="xlsxSheetSelect" style="width:100%"></select>
+    </div>
+    <div class="hint">All numeric columns from the selected sheet will be loaded into the Dataset panel.</div>
+    <div class="row-between">
+      <span></span>
+      <div style="display:flex; gap:8px;">
+        <button id="btnCancelXlsx">Cancel</button>
+        <button class="primary" id="btnApplyXlsx">Load Sheet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================= HELPERS =================
+function colIndexToLetter(idx) {
+  let s = "", n = idx;
+  while (n >= 0) {
+    s = String.fromCharCode((n % 26) + 65) + s;
+    n = Math.floor(n / 26) - 1;
+  }
+  return s;
+}
+
+function isTimestampHeader(label) {
+  const norm = String(label || "").trim().toLowerCase().replace(/\s+/g, " ");
+  return norm === "timestamp" || norm === "time stamp";
+}
+
+function isBlankCsvRow(line) {
+  return line.replace(/[,;\t\s"]/g, "").length === 0;
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+}
+
+// ================= APP STATE =================
+const STORAGE_KEY = "p2l_lpf_sim_settings_v1";
+
+const state = {
+  fileName: "",
+  columns: [],
+  activeColIdx: -1,
+  raw: new Float64Array(0),
+  lpf: new Float64Array(0),
+  mov: new Float64Array(0),
+  lpfType: "rc1",     // "rc1" | "bw2"
+  medianWin: 0,       // 0, 3, 5, 7, 9
+  ts: 0.01,
+  fc: 1.0,
+  maN: 100,
+  maSource: "lpf",
+  roiMode: "full",
+  roiStart: 0,
+  roiEnd: 0,
+  zoomX: null,
+  yAuto: true,
+  yManualRange: null,
+  activeTab: "all",
+  hoverIdx: null,
+  hoverY: null,
+  zoomHoverIdx: null,
+  zoomHoverY: null,
+  fftHoverBin: null,
+  fftHoverY: null,
+  cursorMode: false,
+  cursorA: null,      // index
+  cursorB: null,      // index
+  nextCursor: "A",
+  lastBwCoeffs: null
+};
+
+const $ = id => document.getElementById(id);
+
+function saveSettings() {
+  try {
+    const payload = {
+      theme: document.documentElement.getAttribute("data-theme") || "light",
+      lpfType: state.lpfType,
+      medianWin: state.medianWin,
+      ts: state.ts,
+      fc: state.fc,
+      maN: state.maN,
+      maSource: state.maSource
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s.theme === "dark" || s.theme === "light") {
+      document.documentElement.setAttribute("data-theme", s.theme);
+      $("btnThemeDark").classList.toggle("active", s.theme === "dark");
+      $("btnThemeLight").classList.toggle("active", s.theme === "light");
+    }
+    if (s.lpfType === "rc1" || s.lpfType === "bw2") { state.lpfType = s.lpfType; $("lpfType").value = s.lpfType; }
+    if ([0, 3, 5, 7, 9].includes(s.medianWin)) { state.medianWin = s.medianWin; $("medianWin").value = String(s.medianWin); }
+    if (Number.isFinite(s.ts) && s.ts > 0) { state.ts = s.ts; $("tsInput").value = s.ts; }
+    if (Number.isFinite(s.fc) && s.fc > 0) {
+      state.fc = s.fc;
+      $("fcInput").value = s.fc;
+      const nyq = (1 / state.ts) / 2;
+      $("fcSlider").max = Math.log10(Math.max(0.1, nyq)).toFixed(5);
+      $("fcSlider").value = Math.max(-2, Math.min(parseFloat($("fcSlider").max), Math.log10(s.fc)));
+    }
+    if (Number.isFinite(s.maN) && s.maN >= 0) {
+      state.maN = Math.floor(s.maN);
+      $("maInput").value = state.maN;
+      $("maSlider").value = Math.min(1000, state.maN);
+    }
+    if (s.maSource === "lpf" || s.maSource === "raw") { state.maSource = s.maSource; $("maSource").value = s.maSource; }
+  } catch (_) {}
+}
+
+function getThemeColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const get = v => cs.getPropertyValue(v).trim();
+  return {
+    bg: get("--canvas-bg"),
+    grid: get("--grid"),
+    axis: get("--axis-text"),
+    border: get("--border"),
+    panel: get("--panel"),
+    text: get("--text"),
+    raw: get("--raw"),
+    lpf: get("--lpf"),
+    mov: get("--mov"),
+    accent: get("--accent"),
+    red: get("--red"),
+    roiFill: get("--roi-fill"),
+    crosshair: get("--crosshair")
+  };
+}
+
+// ================= SIGNAL PROCESSING =================
+function applyMedianFilter(arr, win) {
+  const n = arr.length;
+  const out = new Float64Array(n);
+  const half = win >> 1;
+  const buf = new Float64Array(win);
+  for (let i = 0; i < n; i++) {
+    let k = 0;
+    for (let j = -half; j <= half; j++) {
+      const idx = Math.max(0, Math.min(n - 1, i + j));
+      buf[k++] = arr[idx];
+    }
+    // Small insertion sort (win <= 9)
+    for (let a = 1; a < win; a++) {
+      const key = buf[a];
+      let b = a - 1;
+      while (b >= 0 && buf[b] > key) { buf[b + 1] = buf[b]; b--; }
+      buf[b + 1] = key;
+    }
+    out[i] = buf[half];
+  }
+  return out;
+}
+
+function calcButterworth2Coeffs(ts, fc) {
+  const fs = 1 / ts;
+  const fcClamped = Math.min(fc, fs * 0.49);
+  const K = Math.tan(Math.PI * fcClamped * ts);
+  const K2 = K * K;
+  const sq2 = Math.SQRT2;
+  const norm = 1 / (1 + sq2 * K + K2);
+  const b0 = K2 * norm;
+  const b1 = 2 * b0;
+  const b2 = b0;
+  const a1 = 2 * (K2 - 1) * norm;
+  const a2 = (1 - sq2 * K + K2) * norm;
+  return { b0, b1, b2, a1, a2 };
+}
+
+function updateParamReadout() {
+  const ts = Math.max(1e-6, state.ts);
+  const fc = Math.max(1e-5, state.fc);
+  const tau = 1 / (2 * Math.PI * fc);
+  const W = Math.max(0, Math.floor(state.maN));
+
+  $("fsDisplay").innerHTML = `f<sub>s</sub> = ${(1 / ts).toFixed(1)} Hz`;
+  $("fcDisplay").textContent = `${fc < 1 ? fc.toFixed(3) : fc.toFixed(2)} Hz`;
+  $("maDisplay").textContent = W === 0 ? "Off" : `${W} (${(W * ts).toFixed(2)} s)`;
+
+  let lpfDelay;
+  if (state.lpfType === "bw2") {
+    $("lpfOrderTag").textContent = "-40 dB/dec";
+    const c = calcButterworth2Coeffs(ts, fc);
+    state.lastBwCoeffs = c;
+    $("formulaBox").innerHTML =
+      `2nd-Order Butterworth (Bilinear)<br/>` +
+      `b=[${c.b0.toExponential(2)}, ${c.b1.toExponential(2)}, ${c.b2.toExponential(2)}]<br/>` +
+      `a=[1, ${c.a1.toFixed(4)}, ${c.a2.toFixed(4)}]`;
+    lpfDelay = Math.SQRT2 / (2 * Math.PI * fc);
+  } else {
+    $("lpfOrderTag").textContent = "-20 dB/dec";
+    const denom = tau + ts;
+    const wPrev = tau / denom;
+    const wCurr = ts / denom;
+    $("formulaBox").innerHTML =
+      `τ = 1/(2π·f<sub>c</sub>) = ${tau.toFixed(5)} s<br/>` +
+      `α = T<sub>s</sub>/(τ + T<sub>s</sub>) = ${wCurr.toFixed(5)}<br/>` +
+      `y[n] = ${wPrev.toFixed(4)}·y[n-1] + ${wCurr.toFixed(4)}·x[n]`;
+    lpfDelay = tau;
+  }
+
+  const movDelay = W > 0 ? ((W - 1) * ts) / 2 : 0;
+  const medDelay = state.medianWin > 0 ? ((state.medianWin - 1) * ts) / 2 : 0;
+  const totalDelay = medDelay + (W > 0 && state.maSource === "raw" ? movDelay : (lpfDelay + movDelay));
+  $("kpiDelay").textContent = `${totalDelay.toFixed(3)} s`;
+  const delayParts = [`LPF=${lpfDelay.toFixed(3)}s`];
+  if (W > 0) delayParts.push(`MovAvg=${movDelay.toFixed(3)}s`);
+  if (medDelay > 0) delayParts.push(`Med=${medDelay.toFixed(3)}s`);
+  $("kpiDelaySub").textContent = delayParts.join(", ");
+}
+
+function generateCodeSnippet(lang) {
+  const ts = Math.max(1e-6, state.ts);
+  const fc = Math.max(1e-5, state.fc);
+  const M = state.medianWin >= 3 ? state.medianWin : 0;
+  const W = Math.max(0, Math.floor(state.maN));
+  const xVar = M > 0 ? "x_med" : "x";
+  const lpfDesc = state.lpfType === "bw2"
+    ? `2nd-Order Butterworth LPF (Ts = ${ts} s, fc = ${fc} Hz, -40 dB/dec)`
+    : `1st-Order RC LPF (Ts = ${ts} s, fc = ${fc} Hz, -20 dB/dec)`;
+  const pipeDesc = [
+    M > 0 ? `Median(${M})` : null,
+    state.lpfType === "bw2" ? "Butterworth2" : "RC1",
+    W > 0 ? `MovAvg(${W})` : null
+  ].filter(Boolean).join(" -> ");
+
+  // ---------- C / Embedded ----------
+  if (lang === "c") {
+    let out = `/* ${lpfDesc}\n` +
+      ` * Pipeline: ${pipeDesc}\n` +
+      ` * Initialize filter state variables with the first sample on startup.\n` +
+      ` */\n` +
+      `#include <math.h>\n\n`;
+
+    if (M > 0) {
+      out += `// Step 1: ${M}-sample Median Pre-Filter (spike rejection)\n` +
+        `static double med_buf[${M}];\n` +
+        `static int med_idx = 0;\n` +
+        `med_buf[med_idx] = x;\n` +
+        `med_idx = (med_idx + 1) % ${M};\n` +
+        `double med_tmp[${M}];\n` +
+        `for (int i = 0; i < ${M}; i++) med_tmp[i] = med_buf[i];\n` +
+        `for (int i = 1; i < ${M}; i++) {\n` +
+        `    double key = med_tmp[i];\n` +
+        `    int j = i - 1;\n` +
+        `    while (j >= 0 && med_tmp[j] > key) { med_tmp[j + 1] = med_tmp[j]; j--; }\n` +
+        `    med_tmp[j + 1] = key;\n` +
+        `}\n` +
+        `double x_med = med_tmp[${M >> 1}];\n\n`;
+    }
+
+    if (state.lpfType === "bw2") {
+      out += `// ${M > 0 ? "Step 2: " : ""}2nd-Order Butterworth LPF (Bilinear Transform)\n` +
+        `const double pi = 3.141592653589793;\n` +
+        `const double ts = ${ts};\n` +
+        `const double fc = ${fc};\n` +
+        `const double K = tan(pi * fc * ts);\n` +
+        `const double K2 = K * K;\n` +
+        `const double norm = 1.0 / (1.0 + 1.4142135623730951 * K + K2);\n` +
+        `const double b0 = K2 * norm;\n` +
+        `const double b1 = 2.0 * b0;\n` +
+        `const double b2 = b0;\n` +
+        `const double a1 = 2.0 * (K2 - 1.0) * norm;\n` +
+        `const double a2 = (1.0 - 1.4142135623730951 * K + K2) * norm;\n\n` +
+        `y = b0 * ${xVar} + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;\n` +
+        `x2 = x1;\n` +
+        `x1 = ${xVar};\n` +
+        `y2 = y1;\n` +
+        `y1 = y;`;
+    } else {
+      out += `// ${M > 0 ? "Step 2: " : ""}1st-Order RC LPF (IIR)\n` +
+        `const double pi = 3.141592653589793;\n` +
+        `const double ts = ${ts};\n` +
+        `const double fc = ${fc};\n` +
+        `const double tau = 1.0 / (2.0 * pi * fc);\n` +
+        `const double alpha = ts / (tau + ts);\n\n` +
+        `y = (1.0 - alpha) * y_old + alpha * ${xVar};\n` +
+        `y_old = y;`;
+    }
+
+    if (W > 0) {
+      const maSrc = state.maSource === "raw" ? xVar : "y";
+      out += `\n\n// Optional: ${W}-sample Moving Average (on ${state.maSource === "raw" ? "input" : "LPF output"})\n` +
+        `static double ma_buf[${W}];\n` +
+        `static double ma_sum = 0.0;\n` +
+        `static int ma_idx = 0;\n` +
+        `ma_sum -= ma_buf[ma_idx];\n` +
+        `ma_buf[ma_idx] = ${maSrc};\n` +
+        `ma_sum += ma_buf[ma_idx];\n` +
+        `ma_idx = (ma_idx + 1) % ${W};\n` +
+        `y_mov = ma_sum / ${W}.0;`;
+    }
+    return out;
+  }
+
+  // ---------- PLC (Structured Text) ----------
+  if (lang === "st") {
+    let out = `(* ${lpfDesc}\n` +
+      ` * Pipeline: ${pipeDesc}\n` +
+      ` * Initialize state variables with the first sample on first scan.\n` +
+      ` *)\n`;
+
+    if (M > 0) {
+      const last = M - 1;
+      out += `(* Step 1: ${M}-sample Median Pre-Filter *)\n` +
+        `med_buf[med_idx] := x;\n` +
+        `med_idx := (med_idx + 1) MOD ${M};\n` +
+        `FOR i := 0 TO ${last} DO\n` +
+        `    med_tmp[i] := med_buf[i];\n` +
+        `END_FOR;\n` +
+        `FOR i := 1 TO ${last} DO\n` +
+        `    key := med_tmp[i];\n` +
+        `    j := i - 1;\n` +
+        `    WHILE (j >= 0) AND (med_tmp[j] > key) DO\n` +
+        `        med_tmp[j + 1] := med_tmp[j];\n` +
+        `        j := j - 1;\n` +
+        `    END_WHILE;\n` +
+        `    med_tmp[j + 1] := key;\n` +
+        `END_FOR;\n` +
+        `x_med := med_tmp[${M >> 1}];\n\n`;
+    }
+
+    if (state.lpfType === "bw2") {
+      out += `(* ${M > 0 ? "Step 2: " : ""}2nd-Order Butterworth LPF (Bilinear Transform) *)\n` +
+        `pi := 3.141592653589793;\n` +
+        `ts := ${ts};\n` +
+        `fc := ${fc};\n` +
+        `K := TAN(pi * fc * ts);\n` +
+        `K2 := K * K;\n` +
+        `norm := 1.0 / (1.0 + 1.4142135623730951 * K + K2);\n` +
+        `b0 := K2 * norm;\n` +
+        `b1 := 2.0 * b0;\n` +
+        `b2 := b0;\n` +
+        `a1 := 2.0 * (K2 - 1.0) * norm;\n` +
+        `a2 := (1.0 - 1.4142135623730951 * K + K2) * norm;\n\n` +
+        `y := (b0 * ${xVar}) + (b1 * x1) + (b2 * x2) - (a1 * y1) - (a2 * y2);\n` +
+        `x2 := x1;\n` +
+        `x1 := ${xVar};\n` +
+        `y2 := y1;\n` +
+        `y1 := y;`;
+    } else {
+      out += `(* ${M > 0 ? "Step 2: " : ""}1st-Order RC LPF (IIR) *)\n` +
+        `pi := 3.141592653589793;\n` +
+        `ts := ${ts};\n` +
+        `fc := ${fc};\n` +
+        `tau := 1.0 / (2.0 * pi * fc);\n` +
+        `alpha := ts / (tau + ts);\n\n` +
+        `y := (1.0 - alpha) * y_old + alpha * ${xVar};\n` +
+        `y_old := y;`;
+    }
+
+    if (W > 0) {
+      const maSrc = state.maSource === "raw" ? xVar : "y";
+      out += `\n\n(* Optional: ${W}-sample Moving Average *)\n` +
+        `ma_sum := ma_sum - ma_buf[ma_idx];\n` +
+        `ma_buf[ma_idx] := ${maSrc};\n` +
+        `ma_sum := ma_sum + ma_buf[ma_idx];\n` +
+        `ma_idx := (ma_idx + 1) MOD ${W};\n` +
+        `y_mov := ma_sum / ${W}.0;`;
+    }
+    return out;
+  }
+
+  // ---------- Python ----------
+  let out = `# ${lpfDesc}\n` +
+    `# Pipeline: ${pipeDesc}\n` +
+    `# Initialize filter state variables with the first sample on startup.\n` +
+    `import math\n`;
+  if (M > 0 || W > 0) out += `from collections import deque\n`;
+  out += `\n`;
+
+  if (M > 0) {
+    out += `# Step 1: ${M}-sample Median Pre-Filter (init once: med_buf = deque([x0]*${M}, maxlen=${M}))\n` +
+      `med_buf.append(x)\n` +
+      `x_med = sorted(med_buf)[${M >> 1}]\n\n`;
+  }
+
+  if (state.lpfType === "bw2") {
+    out += `# ${M > 0 ? "Step 2: " : ""}2nd-Order Butterworth LPF (Bilinear Transform)\n` +
+      `ts = ${ts}\n` +
+      `fc = ${fc}\n` +
+      `K = math.tan(math.pi * fc * ts)\n` +
+      `K2 = K * K\n` +
+      `norm = 1.0 / (1.0 + math.sqrt(2.0) * K + K2)\n` +
+      `b0 = K2 * norm\n` +
+      `b1 = 2.0 * b0\n` +
+      `b2 = b0\n` +
+      `a1 = 2.0 * (K2 - 1.0) * norm\n` +
+      `a2 = (1.0 - math.sqrt(2.0) * K + K2) * norm\n\n` +
+      `y = b0 * ${xVar} + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2\n` +
+      `x2, x1 = x1, ${xVar}\n` +
+      `y2, y1 = y1, y`;
+  } else {
+    out += `# ${M > 0 ? "Step 2: " : ""}1st-Order RC LPF (IIR)\n` +
+      `ts = ${ts}\n` +
+      `fc = ${fc}\n` +
+      `tau = 1.0 / (2.0 * math.pi * fc)\n` +
+      `alpha = ts / (tau + ts)\n\n` +
+      `y = (1.0 - alpha) * y_old + alpha * ${xVar}\n` +
+      `y_old = y`;
+  }
+
+  if (W > 0) {
+    const maSrc = state.maSource === "raw" ? xVar : "y";
+    out += `\n\n# Optional: ${W}-sample Moving Average (init once: ma_buf = deque(maxlen=${W}))\n` +
+      `ma_buf.append(${maSrc})\n` +
+      `y_mov = sum(ma_buf) / len(ma_buf)`;
+  }
+  return out;
+}
+
+function computeFilters() {
+  updateParamReadout();
+  const raw = state.raw;
+  const n = raw.length;
+  const lpf = new Float64Array(n);
+  const mov = new Float64Array(n);
+  if (n === 0) { state.lpf = lpf; state.mov = mov; return; }
+
+  const inputSig = state.medianWin >= 3 ? applyMedianFilter(raw, state.medianWin) : raw;
+  const ts = Math.max(1e-6, state.ts);
+  const fc = Math.max(1e-5, state.fc);
+
+  if (state.lpfType === "bw2") {
+    const { b0, b1, b2, a1, a2 } = calcButterworth2Coeffs(ts, fc);
+    let x1 = inputSig[0], x2 = inputSig[0];
+    let y1 = inputSig[0], y2 = inputSig[0];
+    lpf[0] = inputSig[0];
+    for (let i = 1; i < n; i++) {
+      const x = inputSig[i];
+      const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      lpf[i] = y;
+      x2 = x1; x1 = x;
+      y2 = y1; y1 = y;
+    }
+  } else {
+    const tau = 1 / (2 * Math.PI * fc);
+    const denom = tau + ts;
+    const wPrev = tau / denom;
+    const wCurr = ts / denom;
+    lpf[0] = inputSig[0];
+    for (let i = 1; i < n; i++) {
+      lpf[i] = wPrev * lpf[i - 1] + wCurr * inputSig[i];
+    }
+  }
+
+  const src = state.maSource === "raw" ? inputSig : lpf;
+  const W = Math.max(0, Math.min(n, Math.floor(state.maN)));
+  if (W === 0) {
+    mov.fill(NaN);
+  } else {
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      acc += src[i];
+      if (i >= W) acc -= src[i - W];
+      mov[i] = i >= W - 1 ? acc / W : NaN;
+    }
+  }
+
+  state.lpf = lpf;
+  state.mov = mov;
+}
+
+function calcStats(arr, start, end) {
+  let count = 0, min = Infinity, max = -Infinity, sum = 0;
+  for (let i = start; i < end; i++) {
+    const v = arr[i];
+    if (Number.isNaN(v)) continue;
+    count++;
+    if (v < min) min = v;
+    if (v > max) max = v;
+    sum += v;
+  }
+  if (count === 0) return { count: 0, min: NaN, max: NaN, pp: NaN, mean: NaN, variance: NaN, std: NaN };
+  const mean = sum / count;
+  let sq = 0;
+  for (let i = start; i < end; i++) {
+    const v = arr[i];
+    if (Number.isNaN(v)) continue;
+    const d = v - mean;
+    sq += d * d;
+  }
+  const variance = count > 1 ? sq / (count - 1) : 0;
+  return { count, min, max, pp: max - min, mean, variance, std: Math.sqrt(variance) };
+}
+
+function computeHistogram(arr, start, end, numBins, minVal, maxVal) {
+  const counts = new Uint32Array(numBins);
+  const span = maxVal - minVal || 1e-9;
+  const step = span / numBins;
+  for (let i = start; i < end; i++) {
+    const v = arr[i];
+    if (Number.isNaN(v)) continue;
+    let b = Math.floor((v - minVal) / step);
+    if (b < 0) b = 0;
+    if (b >= numBins) b = numBins - 1;
+    counts[b]++;
+  }
+  return { counts, minVal, maxVal, step };
+}
+
+function fftRadix2(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      let t = re[i]; re[i] = re[j]; re[j] = t;
+      t = im[i]; im[i] = im[j]; im[j] = t;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len;
+    const wlenRe = Math.cos(ang), wlenIm = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let wRe = 1, wIm = 0;
+      const half = len >> 1;
+      for (let j = 0; j < half; j++) {
+        const uRe = re[i + j], uIm = im[i + j];
+        const vRe = re[i + j + half] * wRe - im[i + j + half] * wIm;
+        const vIm = re[i + j + half] * wIm + im[i + j + half] * wRe;
+        re[i + j] = uRe + vRe;
+        im[i + j] = uIm + vIm;
+        re[i + j + half] = uRe - vRe;
+        im[i + j + half] = uIm - vIm;
+        const nextWRe = wRe * wlenRe - wIm * wlenIm;
+        wIm = wRe * wlenIm + wIm * wlenRe;
+        wRe = nextWRe;
+      }
+    }
+  }
+}
+
+function computeSpectrum(arr, start, N, windowType, zeroDc) {
+  const re = new Float64Array(N);
+  const im = new Float64Array(N);
+  let s = start;
+  while (s < arr.length && Number.isNaN(arr[s])) s++;
+  const avail = Math.min(N, Math.max(0, arr.length - s));
+  let mean = 0;
+  for (let i = 0; i < avail; i++) mean += arr[s + i];
+  mean = avail > 0 ? mean / avail : 0;
+
+  for (let i = 0; i < avail; i++) {
+    let val = arr[s + i] - (zeroDc ? mean : 0);
+    if (windowType === "hann") {
+      val *= 0.5 * (1 - Math.cos((2 * Math.PI * i) / (N - 1)));
+    }
+    re[i] = val;
+  }
+  fftRadix2(re, im);
+
+  const half = N >> 1;
+  const mag = new Float64Array(half + 1);
+  for (let k = 0; k <= half; k++) mag[k] = Math.hypot(re[k], im[k]);
+  if (zeroDc) mag[0] = 0;
+  return mag;
+}
+
+function findTopPeaks(mag, df, maxFreq, count = 3) {
+  const kMax = Math.min(mag.length - 2, Math.floor(maxFreq / df));
+  const candidates = [];
+  for (let k = 2; k <= kMax; k++) {
+    if (mag[k] > mag[k - 1] && mag[k] >= mag[k + 1]) {
+      candidates.push({ k, freq: k * df, val: mag[k] });
+    }
+  }
+  candidates.sort((a, b) => b.val - a.val);
+  const picked = [];
+  for (const c of candidates) {
+    if (picked.every(p => Math.abs(p.k - c.k) >= 4)) {
+      picked.push(c);
+      if (picked.length >= count) break;
+    }
+  }
+  return picked;
+}
+
+// ================= CANVAS RENDERING =================
+function prepCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(100, Math.floor(rect.width));
+  const h = Math.max(100, Math.floor(rect.height));
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const tc = getThemeColors();
+  ctx.fillStyle = tc.bg;
+  ctx.fillRect(0, 0, w, h);
+  return { ctx, w, h, tc };
+}
+
+function niceTicks(min, max, count = 5) {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+  if (min === max) return [min - 1, min, min + 1];
+  const range = max - min;
+  const rough = range / Math.max(1, count);
+  const pow10 = Math.pow(10, Math.floor(Math.log10(rough)));
+  const norm = rough / pow10;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * pow10;
+  const start = Math.ceil(min / step) * step;
+  const ticks = [];
+  for (let v = start; v <= max + step * 1e-6; v += step) {
+    ticks.push(Math.abs(v) < 1e-12 ? 0 : v);
+  }
+  return ticks;
+}
+
+function fmtNum(v) {
+  if (!Number.isFinite(v)) return "-";
+  const a = Math.abs(v);
+  if (a >= 1000) return v.toFixed(1);
+  if (a >= 10) return v.toFixed(2);
+  if (a >= 0.1) return v.toFixed(3);
+  return v.toFixed(4);
+}
+
+function drawFloatingBadge(ctx, tc, hx, rawY, pad, pw, ph, label) {
+  ctx.font = "600 11.5px ui-monospace, Consolas, monospace";
+  const textW = ctx.measureText(label).width;
+  const boxW = textW + 14;
+  const boxH = 22;
+  let bx = hx + 10;
+  if (bx + boxW > pad.l + pw - 4) bx = hx - boxW - 10;
+  const by = Math.max(pad.t + 4, Math.min(pad.t + ph - boxH - 4, (rawY != null ? rawY : pad.t + 20) - boxH / 2));
+
+  ctx.fillStyle = tc.panel;
+  ctx.strokeStyle = tc.accent;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(bx, by, boxW, boxH, 5);
+  else ctx.rect(bx, by, boxW, boxH);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = tc.text;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, bx + 7, by + boxH / 2 + 0.5);
+}
+
+function drawLineChart(canvas, seriesList, idxStart, idxEnd, opts = {}) {
+  const { ctx, w, h, tc } = prepCanvas(canvas);
+  const pad = { l: 62, r: 16, t: 14, b: 28 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
+  const s0 = Math.max(0, Math.floor(idxStart));
+  const s1 = Math.min(state.raw.length - 1, Math.ceil(idxEnd));
+  if (s1 <= s0) return null;
+
+  let yMin, yMax;
+  if (opts.yRange && Number.isFinite(opts.yRange[0]) && Number.isFinite(opts.yRange[1]) && opts.yRange[1] > opts.yRange[0]) {
+    yMin = opts.yRange[0];
+    yMax = opts.yRange[1];
+  } else {
+    yMin = Infinity; yMax = -Infinity;
+    for (const s of seriesList) {
+      if (!s.visible) continue;
+      const arr = s.data;
+      for (let i = s0; i <= s1; i++) {
+        const v = arr[i];
+        if (!Number.isNaN(v)) {
+          if (v < yMin) yMin = v;
+          if (v > yMax) yMax = v;
+        }
+      }
+    }
+    if (!Number.isFinite(yMin)) { yMin = 0; yMax = 1; }
+    const yPad = (yMax - yMin) * 0.06 || 0.5;
+    yMin -= yPad; yMax += yPad;
+  }
+
+  const xMin = s0 * state.ts;
+  const xMax = s1 * state.ts;
+  const xToPx = x => pad.l + ((x - xMin) / (xMax - xMin)) * pw;
+  const yToPx = y => pad.t + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+  if (opts.showRoi && state.roiMode === "range") {
+    const rx0 = Math.max(pad.l, xToPx(state.roiStart * state.ts));
+    const rx1 = Math.min(pad.l + pw, xToPx((state.roiEnd - 1) * state.ts));
+    if (rx1 > rx0) {
+      ctx.fillStyle = tc.roiFill;
+      ctx.fillRect(rx0, pad.t, rx1 - rx0, ph);
+    }
+  }
+
+  ctx.strokeStyle = tc.grid;
+  ctx.lineWidth = 1;
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.fillStyle = tc.axis;
+
+  const yTicks = niceTicks(yMin, yMax, Math.max(4, Math.floor(ph / 60)));
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (const yt of yTicks) {
+    const py = yToPx(yt);
+    if (py < pad.t - 2 || py > pad.t + ph + 2) continue;
+    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+    ctx.fillText(fmtNum(yt), pad.l - 6, py);
+  }
+
+  const xTicks = niceTicks(xMin, xMax, 7);
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (const xt of xTicks) {
+    const px = xToPx(xt);
+    if (px < pad.l - 2 || px > pad.l + pw + 2) continue;
+    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+    ctx.fillText(`${fmtNum(xt)}s`, px, pad.t + ph + 6);
+  }
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+
+  const count = s1 - s0 + 1;
+  for (const s of seriesList) {
+    if (!s.visible) continue;
+    const arr = s.data;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width || 1.4;
+    ctx.beginPath();
+
+    if (count <= pw * 2) {
+      let started = false;
+      for (let i = s0; i <= s1; i++) {
+        const v = arr[i];
+        if (Number.isNaN(v)) { started = false; continue; }
+        const px = xToPx(i * state.ts);
+        const py = yToPx(v);
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      }
+    } else {
+      const cols = Math.floor(pw);
+      let started = false;
+      for (let c = 0; c < cols; c++) {
+        const i0 = s0 + Math.floor((c / cols) * count);
+        const i1 = Math.min(s1, s0 + Math.floor(((c + 1) / cols) * count));
+        let lo = Infinity, hi = -Infinity;
+        for (let i = i0; i <= i1; i++) {
+          const v = arr[i];
+          if (!Number.isNaN(v)) {
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+          }
+        }
+        if (lo === Infinity) { started = false; continue; }
+        const px = pad.l + c + 0.5;
+        if (!started) { ctx.moveTo(px, yToPx(lo)); started = true; }
+        else ctx.lineTo(px, yToPx(lo));
+        if (hi !== lo) ctx.lineTo(px, yToPx(hi));
+      }
+    }
+    ctx.stroke();
+  }
+
+  // A/B measurement cursors
+  if (opts.cursors) {
+    const drawPin = (idx, color, tag) => {
+      if (idx == null || idx < s0 || idx > s1) return;
+      const cx = xToPx(idx * state.ts);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, pad.t + ph); ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fillRect(cx - 8, pad.t, 16, 15);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 10.5px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(tag, cx, pad.t + 8);
+    };
+    drawPin(opts.cursors.A, tc.accent, "A");
+    drawPin(opts.cursors.B, tc.mov, "B");
+  }
+
+  if (opts.dragBox) {
+    ctx.fillStyle = "rgba(78, 149, 217, 0.18)";
+    ctx.strokeStyle = tc.accent;
+    ctx.lineWidth = 1;
+    const bx = Math.min(opts.dragBox[0], opts.dragBox[1]);
+    const bw = Math.abs(opts.dragBox[1] - opts.dragBox[0]);
+    ctx.fillRect(bx, pad.t, bw, ph);
+    ctx.strokeRect(bx, pad.t, bw, ph);
+  }
+
+  if (opts.hoverIdx != null && opts.hoverIdx >= s0 && opts.hoverIdx <= s1) {
+    const hx = xToPx(opts.hoverIdx * state.ts);
+    ctx.strokeStyle = tc.crosshair;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+    ctx.setLineDash([]);
+
+    const decimals = state.ts < 0.001 ? 4 : state.ts < 0.01 ? 3 : 2;
+    drawFloatingBadge(ctx, tc, hx, opts.hoverY, pad, pw, ph, `${(opts.hoverIdx * state.ts).toFixed(decimals)} s`);
+  }
+
+  ctx.restore();
+  ctx.strokeStyle = tc.border;
+  ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+  return { pad, pw, ph, s0, s1, yMin, yMax };
+}
+
+function drawHistogramChart(canvas, hist, color) {
+  const { ctx, w, h, tc } = prepCanvas(canvas);
+  const pad = { l: 48, r: 12, t: 12, b: 28 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
+  let maxC = 1;
+  for (let i = 0; i < hist.counts.length; i++) if (hist.counts[i] > maxC) maxC = hist.counts[i];
+  maxC *= 1.08;
+
+  ctx.strokeStyle = tc.grid;
+  ctx.lineWidth = 1;
+  ctx.font = "10.5px ui-monospace, Consolas, monospace";
+  ctx.fillStyle = tc.axis;
+
+  const yTicks = niceTicks(0, maxC, 4);
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (const yt of yTicks) {
+    const py = pad.t + ph - (yt / maxC) * ph;
+    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+    ctx.fillText(Math.round(yt).toString(), pad.l - 5, py);
+  }
+
+  const xTicks = niceTicks(hist.minVal, hist.maxVal, 4);
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  const span = hist.maxVal - hist.minVal || 1;
+  for (const xt of xTicks) {
+    const px = pad.l + ((xt - hist.minVal) / span) * pw;
+    if (px >= pad.l - 2 && px <= pad.l + pw + 2) {
+      ctx.fillText(fmtNum(xt), px, pad.t + ph + 6);
+    }
+  }
+
+  const bw = pw / hist.counts.length;
+  ctx.fillStyle = color;
+  for (let i = 0; i < hist.counts.length; i++) {
+    const c = hist.counts[i];
+    if (c === 0) continue;
+    const bh = (c / maxC) * ph;
+    ctx.fillRect(pad.l + i * bw + 0.5, pad.t + ph - bh, Math.max(1, bw - 1), bh);
+  }
+
+  ctx.strokeStyle = tc.border;
+  ctx.strokeRect(pad.l, pad.t, pw, ph);
+}
+
+function drawFftChart(canvas, spectraList, df, maxFreq, scaleMode, fc, opts = {}) {
+  const { ctx, w, h, tc } = prepCanvas(canvas);
+  const pad = { l: 54, r: 14, t: 14, b: 28 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
+  const nyquist = (1 / state.ts) / 2;
+  const fMax = Math.min(nyquist, Math.max(df * 4, maxFreq));
+  const kMax = Math.min(spectraList[0].data.length - 1, Math.ceil(fMax / df));
+
+  const toYVal = v => scaleMode === "db" ? 20 * Math.log10(Math.max(1e-6, v)) : v;
+
+  let yMin = scaleMode === "db" ? Infinity : 0;
+  let yMax = -Infinity;
+  for (const s of spectraList) {
+    if (!s.visible) continue;
+    for (let k = 0; k <= kMax; k++) {
+      const y = toYVal(s.data[k]);
+      if (y < yMin) yMin = y;
+      if (y > yMax) yMax = y;
+    }
+  }
+  if (!Number.isFinite(yMax) || yMax <= yMin) { yMin = 0; yMax = 1; }
+  if (scaleMode === "db") {
+    yMin = Math.max(yMin, yMax - 80);
+    yMax += 3;
+  } else {
+    yMax *= 1.12;
+  }
+
+  const xToPx = f => pad.l + (f / fMax) * pw;
+  const yToPx = y => pad.t + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+  ctx.strokeStyle = tc.grid;
+  ctx.lineWidth = 1;
+  ctx.font = "10.5px ui-monospace, Consolas, monospace";
+  ctx.fillStyle = tc.axis;
+
+  const yTicks = niceTicks(yMin, yMax, 5);
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (const yt of yTicks) {
+    const py = yToPx(yt);
+    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+    ctx.fillText(scaleMode === "db" ? `${yt.toFixed(0)}dB` : fmtNum(yt), pad.l - 5, py);
+  }
+
+  const xTicks = niceTicks(0, fMax, 6);
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (const xt of xTicks) {
+    const px = xToPx(xt);
+    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+    ctx.fillText(`${fmtNum(xt)}Hz`, px, pad.t + ph + 6);
+  }
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+
+  for (const s of spectraList) {
+    if (!s.visible) continue;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width || 1.3;
+    ctx.beginPath();
+    for (let k = 0; k <= kMax; k++) {
+      const px = xToPx(k * df);
+      const py = yToPx(toYVal(s.data[k]));
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // Top noise peak markers
+  if (opts.peaks && opts.peaks.length > 0) {
+    ctx.font = "600 10.5px ui-monospace, Consolas, monospace";
+    for (const pk of opts.peaks) {
+      if (pk.freq > fMax) continue;
+      const px = xToPx(pk.freq);
+      const py = yToPx(toYVal(pk.val));
+      ctx.fillStyle = tc.accent;
+      ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = tc.text;
+      ctx.textAlign = px > pad.l + pw - 60 ? "right" : "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(`${pk.freq.toFixed(2)}Hz`, px + (px > pad.l + pw - 60 ? -5 : 5), Math.max(pad.t + 14, py - 4));
+    }
+  }
+
+  if (fc > 0 && fc <= fMax) {
+    const fcx = xToPx(fc);
+    ctx.strokeStyle = tc.red;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(fcx, pad.t); ctx.lineTo(fcx, pad.t + ph); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = tc.red;
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(`fc=${fc < 1 ? fc.toFixed(2) : fc.toFixed(1)}Hz`, fcx + 4, pad.t + 4);
+  }
+
+  if (opts.hoverBin != null && opts.hoverBin >= 0 && opts.hoverBin <= kMax) {
+    const f = opts.hoverBin * df;
+    const hx = xToPx(f);
+    ctx.strokeStyle = tc.crosshair;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+    ctx.setLineDash([]);
+    const vRaw = spectraList[0].data[opts.hoverBin];
+    const vStr = scaleMode === "db" ? `${toYVal(vRaw).toFixed(1)} dB` : fmtNum(vRaw);
+    drawFloatingBadge(ctx, tc, hx, opts.hoverY, pad, pw, ph, `${f.toFixed(2)} Hz · ${vStr}`);
+  }
+
+  ctx.restore();
+  ctx.strokeStyle = tc.border;
+  ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+  return { pad, pw, ph, fMax, df, kMax };
+}
+
+// ================= MASTER RENDER =================
+let lastFullGeo = null;
+let lastZoomGeo = null;
+let lastFftGeo = null;
+let dragStartPx = null;
+let dragCurrPx = null;
+
+function syncYAxisControls(geo) {
+  $("btnYAuto").classList.toggle("active", state.yAuto);
+  $("btnYManual").classList.toggle("active", !state.yAuto);
+  $("yMinInput").disabled = state.yAuto;
+  $("yMaxInput").disabled = state.yAuto;
+  if (state.yAuto && geo) {
+    $("yMinInput").value = +geo.yMin.toFixed(3);
+    $("yMaxInput").value = +geo.yMax.toFixed(3);
+  } else if (!state.yAuto && state.yManualRange) {
+    if (document.activeElement !== $("yMinInput")) $("yMinInput").value = +state.yManualRange[0].toFixed(3);
+    if (document.activeElement !== $("yMaxInput")) $("yMaxInput").value = +state.yManualRange[1].toFixed(3);
+  }
+}
+
+function updateCursorBar() {
+  const show = state.cursorMode || state.cursorA != null || state.cursorB != null;
+  $("cursorBar").classList.toggle("open", show);
+  $("btnCursorMode").classList.toggle("active", state.cursorMode);
+  if (!show) return;
+
+  const dec = state.ts < 0.001 ? 4 : state.ts < 0.01 ? 3 : 2;
+  const parts = [];
+  if (state.cursorA != null) parts.push(`A: ${(state.cursorA * state.ts).toFixed(dec)}s (LPF ${fmtNum(state.lpf[state.cursorA])})`);
+  if (state.cursorB != null) parts.push(`B: ${(state.cursorB * state.ts).toFixed(dec)}s (LPF ${fmtNum(state.lpf[state.cursorB])})`);
+  if (state.cursorA != null && state.cursorB != null) {
+    const dt = Math.abs(state.cursorB - state.cursorA) * state.ts;
+    const dyRaw = state.raw[state.cursorB] - state.raw[state.cursorA];
+    const dyLpf = state.lpf[state.cursorB] - state.lpf[state.cursorA];
+    const dyMov = state.mov[state.cursorB] - state.mov[state.cursorA];
+    parts.push(`| Δt = ${dt.toFixed(dec)} s | Δy RAW=${fmtNum(dyRaw)}, LPF=${fmtNum(dyLpf)}, Mov=${fmtNum(dyMov)}`);
+  } else {
+    parts.push(`Click chart to set Cursor ${state.nextCursor}`);
+  }
+  $("cursorSummary").textContent = parts.join("  ");
+}
+
+function updateAll() {
+  const t0 = performance.now();
+  computeFilters();
+
+  const n = state.raw.length;
+  const hasData = n > 0;
+  $("emptyState").style.display = hasData ? "none" : "flex";
+  $("workspaceContent").classList.toggle("loaded", hasData);
+  $("btnExportCsv").disabled = !hasData;
+  if (!hasData) return;
+
+  const tc = getThemeColors();
+  const r0 = state.roiMode === "full" ? 0 : Math.max(0, Math.min(n - 1, state.roiStart));
+  const r1 = state.roiMode === "full" ? n : Math.max(r0 + 1, Math.min(n, state.roiEnd));
+  $("roiLenDisplay").textContent = `${(r1 - r0).toLocaleString()} pts (${((r1 - r0) * state.ts).toFixed(1)} s)`;
+
+  const movOn = state.maN > 0;
+  const showRaw = $("chkRaw").checked;
+  const showLpf = $("chkLpf").checked;
+  const showMov = $("chkMov").checked && movOn;
+
+  const series = [
+    { name: "RAW", data: state.raw, color: tc.raw, width: 1.1, visible: showRaw },
+    { name: "LPF", data: state.lpf, color: tc.lpf, width: 1.7, visible: showLpf },
+    { name: "MovAvg", data: state.mov, color: tc.mov, width: 1.8, visible: showMov }
+  ];
+
+  // 1. Time Domain
+  if (state.activeTab === "all" || state.activeTab === "time") {
+    const z0 = state.zoomX ? state.zoomX[0] : 0;
+    const z1 = state.zoomX ? state.zoomX[1] : n - 1;
+    lastFullGeo = drawLineChart($("cvTimeFull"), series, z0, z1, {
+      showRoi: !state.zoomX,
+      yRange: state.yAuto ? null : state.yManualRange,
+      dragBox: dragStartPx != null && dragCurrPx != null ? [dragStartPx, dragCurrPx] : null,
+      hoverIdx: state.hoverIdx,
+      hoverY: state.hoverY,
+      cursors: { A: state.cursorA, B: state.cursorB }
+    });
+    syncYAxisControls(lastFullGeo);
+    updateCursorBar();
+
+    const trS = Math.max(0, Math.floor((parseFloat($("trStart").value) || 0) / state.ts));
+    const trE = Math.min(n - 1, Math.ceil((parseFloat($("trEnd").value) || 5) / state.ts));
+    lastZoomGeo = drawLineChart($("cvTimeZoom"), series, trS, Math.max(trS + 2, trE), {
+      hoverIdx: state.zoomHoverIdx,
+      hoverY: state.zoomHoverY
+    });
+  }
+
+  // 2. Stats & Histograms
+  const stRaw = calcStats(state.raw, r0, r1);
+  const stLpf = calcStats(state.lpf, r0, r1);
+  const stMov = calcStats(state.mov, r0, r1);
+
+  const lpfRed = stRaw.std > 0 ? (1 - stLpf.std / stRaw.std) * 100 : 0;
+  const movRed = movOn && stRaw.std > 0 && Number.isFinite(stMov.std) ? (1 - stMov.std / stRaw.std) * 100 : NaN;
+
+  $("kpiLpfRed").textContent = `-${lpfRed.toFixed(1)}%`;
+  $("kpiLpfStd").textContent = `σ: ${fmtNum(stRaw.std)} → ${fmtNum(stLpf.std)}`;
+  $("kpiMovRed").textContent = !movOn ? "Off" : (Number.isFinite(movRed) ? `-${movRed.toFixed(1)}%` : "Insufficient samples");
+  $("kpiMovStd").textContent = !movOn ? "MovAvg disabled (N = 0)" : `σ: ${fmtNum(stRaw.std)} → ${fmtNum(stMov.std)}`;
+  $("kpiPP").textContent = movOn
+    ? `${fmtNum(stRaw.pp)} → ${fmtNum(stLpf.pp)} → ${fmtNum(stMov.pp)}`
+    : `${fmtNum(stRaw.pp)} → ${fmtNum(stLpf.pp)}`;
+
+  const rowHtml = (label, color, st, red, disabled = false) => disabled ? `
+    <tr>
+      <td style="color:${color}">${label}</td>
+      <td colspan="8" style="text-align:center; color:var(--muted);">Off (N = 0)</td>
+    </tr>` : `
+    <tr>
+      <td style="color:${color}">${label}</td>
+      <td>${st.count.toLocaleString()}</td>
+      <td>${fmtNum(st.min)}</td>
+      <td>${fmtNum(st.max)}</td>
+      <td><b>${fmtNum(st.pp)}</b></td>
+      <td>${fmtNum(st.mean)}</td>
+      <td>${Number.isFinite(st.variance) ? st.variance.toExponential(3) : "-"}</td>
+      <td><b>${fmtNum(st.std)}</b></td>
+      <td class="${red != null && Number.isFinite(red) ? 'good' : ''}">${red == null ? 'Baseline' : (Number.isFinite(red) ? `-${red.toFixed(1)}%` : '-')}</td>
+    </tr>`;
+  $("statsBody").innerHTML =
+    rowHtml("RAW", tc.raw, stRaw, null) +
+    rowHtml("LPF", tc.lpf, stLpf, lpfRed) +
+    rowHtml("LPF + MovAvg", tc.mov, stMov, movRed, !movOn);
+
+  if (state.activeTab === "all" || state.activeTab === "hist") {
+    const bins = Math.max(5, Math.min(150, parseInt($("histBins").value) || 35));
+    const sameAxis = $("histSameAxis").checked;
+    const hRaw = computeHistogram(state.raw, r0, r1, bins, stRaw.min, stRaw.max);
+    const hLpf = computeHistogram(state.lpf, r0, r1, bins, sameAxis ? stRaw.min : stLpf.min, sameAxis ? stRaw.max : stLpf.max);
+    const hMov = computeHistogram(state.mov, r0, r1, bins, sameAxis ? stRaw.min : stMov.min, sameAxis ? stRaw.max : stMov.max);
+    drawHistogramChart($("cvHistRaw"), hRaw, tc.raw);
+    drawHistogramChart($("cvHistLpf"), hLpf, tc.lpf);
+    if (movOn) {
+      drawHistogramChart($("cvHistMov"), hMov, tc.mov);
+    } else {
+      const { ctx, w, h } = prepCanvas($("cvHistMov"));
+      ctx.fillStyle = tc.axis; ctx.font = "12px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("MovAvg Off (N = 0)", w / 2, h / 2);
+    }
+  }
+
+  // 3. Frequency Domain (FFT)
+  if (state.activeTab === "all" || state.activeTab === "fft") {
+    const fftN = parseInt($("fftSize").value) || 4096;
+    const win = $("fftWindow").value;
+    const scale = $("fftScale").value;
+    const maxF = parseFloat($("fftMaxFreq").value) || 25;
+    const zeroDc = $("fftZeroDc").checked;
+    const df = (1 / state.ts) / fftN;
+
+    const magRaw = computeSpectrum(state.raw, r0, fftN, win, zeroDc);
+    const magLpf = computeSpectrum(state.lpf, r0, fftN, win, zeroDc);
+    const magMov = computeSpectrum(state.mov, r0, fftN, win, zeroDc);
+
+    const peaks = findTopPeaks(magRaw, df, Math.min((1 / state.ts) / 2, maxF), 3);
+    $("fftPeakStrip").innerHTML =
+      `<span class="hint">Top RAW Peaks:</span>` +
+      (peaks.length
+        ? peaks.map((p, idx) => `<span class="pill">#${idx + 1} <b>${p.freq.toFixed(2)} Hz</b> (|G|=${fmtNum(p.val)})</span>`).join("")
+        : `<span class="hint">None detected</span>`);
+
+    $("fftMeta").innerHTML = `N=${fftN} · Δf = ${df.toFixed(5)} Hz · Start Index=${r0} · Dashed: f<sub>c</sub>=${state.fc} Hz`;
+
+    const spAll = [
+      { data: magRaw, color: tc.raw, width: 1.1, visible: showRaw },
+      { data: magLpf, color: tc.lpf, width: 1.6, visible: showLpf },
+      { data: magMov, color: tc.mov, width: 1.6, visible: showMov }
+    ];
+    lastFftGeo = drawFftChart($("cvFftOverlay"), spAll, df, maxF, scale, state.fc, {
+      peaks,
+      hoverBin: state.fftHoverBin,
+      hoverY: state.fftHoverY
+    });
+    drawFftChart($("cvFftRaw"), [{ data: magRaw, color: tc.raw, width: 1.3, visible: true }], df, maxF, scale, state.fc);
+    drawFftChart($("cvFftLpf"), [{ data: magLpf, color: tc.lpf, width: 1.3, visible: true }], df, maxF, scale, state.fc);
+    if (movOn) {
+      drawFftChart($("cvFftMov"), [{ data: magMov, color: tc.mov, width: 1.3, visible: true }], df, maxF, scale, state.fc);
+    } else {
+      const { ctx, w, h } = prepCanvas($("cvFftMov"));
+      ctx.fillStyle = tc.axis; ctx.font = "12px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("MovAvg Off (N = 0)", w / 2, h / 2);
+    }
+  }
+
+  const dt = performance.now() - t0;
+  $("perfTag").textContent = `Compute: ${dt.toFixed(1)} ms (${n.toLocaleString()} pts)`;
+}
+
+// ================= DATASET & COLUMN MANAGEMENT =================
+function renderColumnList() {
+  const wrap = $("colList");
+  wrap.innerHTML = "";
+  state.columns.forEach((col, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "col-btn" + (idx === state.activeColIdx ? " active" : "");
+    btn.innerHTML =
+      `<span class="col-name"><span class="col-tag">${col.letter}</span>${escapeHtml(col.label)}</span>` +
+      `<span class="col-cnt">${col.data.length.toLocaleString()}</span>`;
+    btn.addEventListener("click", () => selectColumn(idx));
+    wrap.appendChild(btn);
+  });
+}
+
+function setDatasetColumns(fileName, columns, skippedTimestamp = false) {
+  state.fileName = fileName;
+  state.columns = columns;
+  $("datasetInfo").textContent =
+    `${fileName} — ${columns.length} ch` + (skippedTimestamp ? " (Col A Timestamp skipped)" : "");
+  selectColumn(0);
+}
+
+function selectColumn(idx) {
+  if (!state.columns[idx]) return;
+  state.activeColIdx = idx;
+  const col = state.columns[idx];
+  state.raw = col.data;
+  state.zoomX = null;
+  state.yAuto = true;
+  state.yManualRange = null;
+  state.hoverIdx = null;
+  state.hoverY = null;
+  state.cursorA = null;
+  state.cursorB = null;
+  state.nextCursor = "A";
+
+  const n = state.raw.length;
+  state.roiStart = 0;
+  state.roiEnd = n;
+  $("roiStart").max = Math.max(0, n - 1);
+  $("roiEnd").max = n;
+  $("roiStart").value = 0;
+  $("roiEnd").value = n;
+
+  const totalSec = n * state.ts;
+  $("trStart").value = 0;
+  $("trEnd").value = Math.min(5, +totalSec.toFixed(2));
+
+  renderColumnList();
+  updateAll();
+}
+
+// ================= CSV / TSV & XLSX PARSERS =================
+function splitCsvLine(line, delim) {
+  const out = [];
+  let cur = "", inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === delim && !inQ) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseCsvColumns(text) {
+  const allLines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  let firstDataLineIdx = 0;
+  while (firstDataLineIdx < allLines.length && isBlankCsvRow(allLines[firstDataLineIdx])) {
+    firstDataLineIdx++;
+  }
+  const rawLines = allLines.slice(firstDataLineIdx).filter(l => !isBlankCsvRow(l));
+  if (rawLines.length < 2) return { columns: [], skippedTimestamp: false };
+
+  const first = rawLines[0];
+  const counts = {
+    ",": (first.match(/,/g) || []).length,
+    "\t": (first.match(/\t/g) || []).length,
+    ";": (first.match(/;/g) || []).length
+  };
+  let delim = ",";
+  if (counts["\t"] > counts[delim]) delim = "\t";
+  if (counts[";"] > counts[delim]) delim = ";";
+
+  const row0 = splitCsvLine(rawLines[0], delim);
+  const hasHeader = row0.some(cell => cell !== "" && Number.isNaN(Number(cell)));
+  const startRow = hasHeader ? 1 : 0;
+  const colCount = row0.length;
+  const skippedTimestamp = hasHeader && isTimestampHeader(row0[0]);
+
+  const buckets = Array.from({ length: colCount }, (_, c) => ({
+    colIndex: c,
+    letter: colIndexToLetter(c),
+    label: hasHeader && row0[c] ? row0[c] : `Column ${colIndexToLetter(c)}`,
+    vals: []
+  }));
+
+  for (let r = startRow; r < rawLines.length; r++) {
+    const cells = splitCsvLine(rawLines[r], delim);
+    for (let c = (skippedTimestamp ? 1 : 0); c < Math.min(cells.length, colCount); c++) {
+      const s = cells[c];
+      if (s === "") continue;
+      const v = Number(s);
+      if (Number.isFinite(v)) buckets[c].vals.push(v);
+    }
+  }
+
+  const columns = buckets
+    .filter(b => !(skippedTimestamp && b.colIndex === 0) && b.vals.length >= 4)
+    .map(b => ({ letter: b.letter, label: b.label, data: Float64Array.from(b.vals) }));
+
+  return { columns, skippedTimestamp };
+}
+
+async function readZipEntries(arrayBuffer) {
+  const view = new DataView(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("Invalid XLSX file.");
+  const cdCount = view.getUint16(eocd + 10, true);
+  let ptr = view.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const entries = {};
+
+  for (let i = 0; i < cdCount; i++) {
+    if (view.getUint32(ptr, true) !== 0x02014b50) break;
+    const method = view.getUint16(ptr + 10, true);
+    const compSize = view.getUint32(ptr + 20, true);
+    const nameLen = view.getUint16(ptr + 28, true);
+    const extraLen = view.getUint16(ptr + 30, true);
+    const commentLen = view.getUint16(ptr + 32, true);
+    const localOff = view.getUint32(ptr + 42, true);
+    const name = dec.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+    ptr += 46 + nameLen + extraLen + commentLen;
+    entries[name] = { method, compSize, localOff };
+  }
+
+  async function getText(name) {
+    const e = entries[name];
+    if (!e) return null;
+    const lNameLen = view.getUint16(e.localOff + 26, true);
+    const lExtraLen = view.getUint16(e.localOff + 28, true);
+    const start = e.localOff + 30 + lNameLen + lExtraLen;
+    const slice = bytes.subarray(start, start + e.compSize);
+    if (e.method === 0) return dec.decode(slice);
+    if (e.method === 8) {
+      const ds = new DecompressionStream("deflate-raw");
+      const stream = new Blob([slice]).stream().pipeThrough(ds);
+      return await new Response(stream).text();
+    }
+    throw new Error("Unsupported compression method.");
+  }
+  return { entries, getText };
+}
+
+let parsedXlsx = null;
+
+async function handleXlsxFile(file) {
+  const buf = await file.arrayBuffer();
+  const zip = await readZipEntries(buf);
+  const wbXml = await zip.getText("xl/workbook.xml");
+  const relsXml = await zip.getText("xl/_rels/workbook.xml.rels");
+  const sstXml = await zip.getText("xl/sharedStrings.xml");
+  const dp = new DOMParser();
+
+  const shared = [];
+  if (sstXml) {
+    const sstDoc = dp.parseFromString(sstXml, "application/xml");
+    sstDoc.querySelectorAll("si").forEach(si => shared.push(si.textContent || ""));
+  }
+
+  const relMap = {};
+  const relDoc = dp.parseFromString(relsXml, "application/xml");
+  relDoc.querySelectorAll("Relationship").forEach(r => {
+    relMap[r.getAttribute("Id")] = r.getAttribute("Target").replace(/^\/+/, "");
+  });
+
+  const wbDoc = dp.parseFromString(wbXml, "application/xml");
+  const sheets = [];
+  wbDoc.querySelectorAll("sheet").forEach(s => {
+    const rid = s.getAttribute("r:id") || s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    let target = relMap[rid] || "";
+    if (!target.startsWith("xl/")) target = "xl/" + target;
+    sheets.push({ name: s.getAttribute("name"), path: target });
+  });
+
+  parsedXlsx = { fileName: file.name, zip, shared, sheets };
+  if (sheets.length === 1) {
+    await loadXlsxSheet(0);
+  } else {
+    $("xlsxTitle").textContent = `${file.name} — Select Sheet`;
+    $("xlsxSheetSelect").innerHTML = sheets.map((s, i) => `<option value="${i}">${s.name}</option>`).join("");
+    $("xlsxModal").classList.add("open");
+  }
+}
+
+async function loadXlsxSheet(sheetIdx) {
+  const sheet = parsedXlsx.sheets[sheetIdx];
+  const xml = await parsedXlsx.zip.getText(sheet.path);
+  const dp = new DOMParser();
+  const doc = dp.parseFromString(xml, "application/xml");
+
+  const cols = {};
+  const cells = doc.getElementsByTagName("c");
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    const ref = c.getAttribute("r") || "";
+    const col = ref.replace(/[0-9]/g, "");
+    const t = c.getAttribute("t");
+    const vEl = c.getElementsByTagName("v")[0];
+    if (!vEl) continue;
+    const rawText = vEl.textContent;
+    if (!cols[col]) cols[col] = { letter: col, label: "", vals: [] };
+    if (t === "s") {
+      const str = (parsedXlsx.shared[parseInt(rawText)] || "").trim();
+      if (str && !cols[col].label && cols[col].vals.length === 0) cols[col].label = str;
+    } else {
+      const num = parseFloat(rawText);
+      if (Number.isFinite(num)) cols[col].vals.push(num);
+    }
+  }
+
+  const skippedTimestamp = cols["A"] && isTimestampHeader(cols["A"].label);
+  const list = Object.values(cols)
+    .filter(c => !(skippedTimestamp && c.letter === "A") && c.vals.length >= 4)
+    .map(c => ({ letter: c.letter, label: c.label || `Column ${c.letter}`, data: Float64Array.from(c.vals) }));
+
+  if (list.length === 0) {
+    alert("No numeric data columns found in this sheet.");
+    return;
+  }
+  setDatasetColumns(`${parsedXlsx.fileName} [${sheet.name}]`, list, skippedTimestamp);
+}
+
+async function handleFile(file) {
+  try {
+    if (file.name.toLowerCase().endsWith(".xlsx")) {
+      await handleXlsxFile(file);
+    } else {
+      const txt = await file.text();
+      const { columns, skippedTimestamp } = parseCsvColumns(txt);
+      if (columns.length === 0) {
+        alert("No numeric data columns found in the file.");
+        return;
+      }
+      setDatasetColumns(file.name, columns, skippedTimestamp);
+    }
+  } catch (err) {
+    alert("Failed to read file: " + err.message);
+  }
+}
+
+// ================= INTERACTIVE ZOOM, CURSORS & HOVER =================
+const cvFull = $("cvTimeFull");
+
+cvFull.addEventListener("wheel", e => {
+  if (!lastFullGeo || state.raw.length < 4) return;
+  e.preventDefault();
+
+  const r = cvFull.getBoundingClientRect();
+  const mx = e.clientX - r.left;
+  const my = e.clientY - r.top;
+  const { pad, pw, ph, s0, s1, yMin, yMax } = lastFullGeo;
+  const zoomFactor = e.deltaY > 0 ? 1.18 : 1 / 1.18;
+
+  const onYAxis = mx < pad.l;
+  if (onYAxis || e.shiftKey) {
+    const fracY = Math.max(0, Math.min(1, 1 - (my - pad.t) / ph));
+    const centerY = yMin + fracY * (yMax - yMin);
+    const newSpan = Math.max(1e-6, (yMax - yMin) * zoomFactor);
+    const newMin = centerY - fracY * newSpan;
+    const newMax = newMin + newSpan;
+    state.yAuto = false;
+    state.yManualRange = [newMin, newMax];
+    updateAll();
+    return;
+  }
+
+  const fracX = Math.max(0, Math.min(1, (mx - pad.l) / pw));
+  const curSpan = s1 - s0;
+  const centerIdx = s0 + fracX * curSpan;
+  const n = state.raw.length;
+  const newSpan = Math.max(10, Math.min(n - 1, curSpan * zoomFactor));
+  if (newSpan >= n - 1) {
+    state.zoomX = null;
+  } else {
+    let n0 = Math.round(centerIdx - fracX * newSpan);
+    let n1 = Math.round(n0 + newSpan);
+    if (n0 < 0) { n1 -= n0; n0 = 0; }
+    if (n1 > n - 1) { n0 -= (n1 - (n - 1)); n1 = n - 1; }
+    state.zoomX = [Math.max(0, n0), Math.min(n - 1, n1)];
+  }
+  updateAll();
+}, { passive: false });
+
+cvFull.addEventListener("mousedown", e => {
+  if (!lastFullGeo || e.button !== 0) return;
+  const r = cvFull.getBoundingClientRect();
+  const mx = e.clientX - r.left;
+  if (mx < lastFullGeo.pad.l || mx > lastFullGeo.pad.l + lastFullGeo.pw) return;
+
+  if (state.cursorMode || e.altKey) {
+    const frac = (mx - lastFullGeo.pad.l) / lastFullGeo.pw;
+    const idx = Math.round(lastFullGeo.s0 + frac * (lastFullGeo.s1 - lastFullGeo.s0));
+    if (state.nextCursor === "A") { state.cursorA = idx; state.nextCursor = "B"; }
+    else { state.cursorB = idx; state.nextCursor = "A"; }
+    updateAll();
+    return;
+  }
+
+  dragStartPx = mx;
+  dragCurrPx = mx;
+});
+
+window.addEventListener("mousemove", e => {
+  if (!lastFullGeo || state.raw.length === 0) return;
+  const r = cvFull.getBoundingClientRect();
+  const mx = e.clientX - r.left;
+  const my = e.clientY - r.top;
+  if (dragStartPx != null) {
+    dragCurrPx = Math.max(lastFullGeo.pad.l, Math.min(lastFullGeo.pad.l + lastFullGeo.pw, mx));
+    updateAll();
+    return;
+  }
+  if (mx >= lastFullGeo.pad.l && mx <= lastFullGeo.pad.l + lastFullGeo.pw && my >= 0 && my <= r.height) {
+    const frac = (mx - lastFullGeo.pad.l) / lastFullGeo.pw;
+    const idx = Math.round(lastFullGeo.s0 + frac * (lastFullGeo.s1 - lastFullGeo.s0));
+    state.hoverIdx = idx;
+    state.hoverY = my;
+    const t = (idx * state.ts).toFixed(2);
+    $("timeHoverReadout").textContent =
+      `t=${t}s (#${idx}) | RAW:${fmtNum(state.raw[idx])} | LPF:${fmtNum(state.lpf[idx])} | Mov:${fmtNum(state.mov[idx])}`;
+    updateAll();
+  }
+});
+
+cvFull.addEventListener("mouseleave", () => {
+  if (dragStartPx == null && state.hoverIdx != null) {
+    state.hoverIdx = null;
+    state.hoverY = null;
+    $("timeHoverReadout").textContent = "";
+    updateAll();
+  }
+});
+
+window.addEventListener("mouseup", () => {
+  if (dragStartPx != null && dragCurrPx != null && lastFullGeo) {
+    if (Math.abs(dragCurrPx - dragStartPx) > 12) {
+      const f0 = (Math.min(dragStartPx, dragCurrPx) - lastFullGeo.pad.l) / lastFullGeo.pw;
+      const f1 = (Math.max(dragStartPx, dragCurrPx) - lastFullGeo.pad.l) / lastFullGeo.pw;
+      const i0 = Math.floor(lastFullGeo.s0 + f0 * (lastFullGeo.s1 - lastFullGeo.s0));
+      const i1 = Math.ceil(lastFullGeo.s0 + f1 * (lastFullGeo.s1 - lastFullGeo.s0));
+      if (i1 - i0 >= 5) state.zoomX = [i0, i1];
+    }
+    dragStartPx = null; dragCurrPx = null;
+    updateAll();
+  }
+});
+
+cvFull.addEventListener("dblclick", () => {
+  state.zoomX = null;
+  state.yAuto = true;
+  state.yManualRange = null;
+  updateAll();
+});
+
+// Detail View hover cursor
+const cvZoom = $("cvTimeZoom");
+cvZoom.addEventListener("mousemove", e => {
+  if (!lastZoomGeo || state.raw.length === 0) return;
+  const r = cvZoom.getBoundingClientRect();
+  const mx = e.clientX - r.left;
+  const my = e.clientY - r.top;
+  if (mx >= lastZoomGeo.pad.l && mx <= lastZoomGeo.pad.l + lastZoomGeo.pw && my >= 0 && my <= r.height) {
+    const frac = (mx - lastZoomGeo.pad.l) / lastZoomGeo.pw;
+    const idx = Math.round(lastZoomGeo.s0 + frac * (lastZoomGeo.s1 - lastZoomGeo.s0));
+    state.zoomHoverIdx = idx;
+    state.zoomHoverY = my;
+    $("zoomHoverReadout").textContent =
+      `t=${(idx * state.ts).toFixed(2)}s | RAW:${fmtNum(state.raw[idx])} | LPF:${fmtNum(state.lpf[idx])}`;
+    updateAll();
+  }
+});
+cvZoom.addEventListener("mouseleave", () => {
+  if (state.zoomHoverIdx != null) {
+    state.zoomHoverIdx = null;
+    state.zoomHoverY = null;
+    $("zoomHoverReadout").textContent = "";
+    updateAll();
+  }
+});
+
+// Frequency Domain hover cursor
+const cvFft = $("cvFftOverlay");
+cvFft.addEventListener("mousemove", e => {
+  if (!lastFftGeo || state.raw.length === 0) return;
+  const r = cvFft.getBoundingClientRect();
+  const mx = e.clientX - r.left;
+  const my = e.clientY - r.top;
+  if (mx >= lastFftGeo.pad.l && mx <= lastFftGeo.pad.l + lastFftGeo.pw && my >= 0 && my <= r.height) {
+    const frac = (mx - lastFftGeo.pad.l) / lastFftGeo.pw;
+    const freq = frac * lastFftGeo.fMax;
+    state.fftHoverBin = Math.min(lastFftGeo.kMax, Math.max(0, Math.round(freq / lastFftGeo.df)));
+    state.fftHoverY = my;
+    updateAll();
+  }
+});
+cvFft.addEventListener("mouseleave", () => {
+  if (state.fftHoverBin != null) {
+    state.fftHoverBin = null;
+    state.fftHoverY = null;
+    updateAll();
+  }
+});
+
+// Toolbar buttons
+$("btnCursorMode").addEventListener("click", () => {
+  state.cursorMode = !state.cursorMode;
+  updateAll();
+});
+$("btnClearCursors").addEventListener("click", () => {
+  state.cursorA = null;
+  state.cursorB = null;
+  state.nextCursor = "A";
+  state.cursorMode = false;
+  updateAll();
+});
+$("btnZoomToRoi").addEventListener("click", () => {
+  if (!lastFullGeo) return;
+  state.roiStart = lastFullGeo.s0;
+  state.roiEnd = Math.min(state.raw.length, lastFullGeo.s1 + 1);
+  $("roiStart").value = state.roiStart;
+  $("roiEnd").value = state.roiEnd;
+  setRoiMode("range");
+});
+$("btnZoomReset").addEventListener("click", () => {
+  state.zoomX = null;
+  state.yAuto = true;
+  state.yManualRange = null;
+  updateAll();
+});
+
+$("btnYAuto").addEventListener("click", () => {
+  state.yAuto = true;
+  state.yManualRange = null;
+  updateAll();
+});
+$("btnYManual").addEventListener("click", () => {
+  state.yAuto = false;
+  if (!state.yManualRange && lastFullGeo) {
+    state.yManualRange = [lastFullGeo.yMin, lastFullGeo.yMax];
+  }
+  updateAll();
+});
+function applyManualYInputs() {
+  const lo = parseFloat($("yMinInput").value);
+  const hi = parseFloat($("yMaxInput").value);
+  if (Number.isFinite(lo) && Number.isFinite(hi) && hi > lo) {
+    state.yAuto = false;
+    state.yManualRange = [lo, hi];
+    updateAll();
+  }
+}
+$("yMinInput").addEventListener("change", applyManualYInputs);
+$("yMaxInput").addEventListener("change", applyManualYInputs);
+
+// PNG export on every chart card
+document.querySelectorAll(".btn-png").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const cv = $(btn.dataset.canvas);
+    if (!cv) return;
+    const colLabel = (state.columns[state.activeColIdx]?.label || "signal").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const a = document.createElement("a");
+    a.href = cv.toDataURL("image/png");
+    a.download = `${colLabel}_${btn.dataset.name}_fc${state.fc}Hz.png`;
+    a.click();
+  });
+});
+
+// Copy firmware code snippet
+$("btnCopyCode").addEventListener("click", async () => {
+  const code = generateCodeSnippet($("codeLang").value);
+  try {
+    await navigator.clipboard.writeText(code);
+  } catch (_) {
+    const ta = document.createElement("textarea");
+    ta.value = code; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+  }
+  const btn = $("btnCopyCode");
+  btn.textContent = "Copied!";
+  setTimeout(() => { btn.textContent = "Copy Code"; }, 1300);
+});
+
+// ================= DRAG-RESIZE HEIGHT FOR ALL CHARTS =================
+document.querySelectorAll(".resize-handle").forEach(handle => {
+  const wrap = handle.previousElementSibling;
+  handle.addEventListener("mousedown", e => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = wrap.getBoundingClientRect().height;
+    handle.classList.add("dragging");
+    const onMove = ev => {
+      const nextH = Math.max(170, Math.min(900, startH + (ev.clientY - startY)));
+      wrap.style.height = nextH + "px";
+      updateAll();
+    };
+    const onUp = () => {
+      handle.classList.remove("dragging");
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  });
+});
+
+// ================= THEME SWITCH ([Dark | Light]) =================
+function setTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  $("btnThemeDark").classList.toggle("active", theme === "dark");
+  $("btnThemeLight").classList.toggle("active", theme === "light");
+  saveSettings();
+  if (state.raw.length > 0) updateAll();
+}
+$("btnThemeDark").addEventListener("click", () => setTheme("dark"));
+$("btnThemeLight").addEventListener("click", () => setTheme("light"));
+
+// ================= GENERAL EVENT WIRING =================
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.activeTab = btn.dataset.tab;
+    const all = state.activeTab === "all";
+    $("sec-time").classList.toggle("active", all || state.activeTab === "time");
+    $("sec-hist").classList.toggle("active", all || state.activeTab === "hist");
+    $("sec-fft").classList.toggle("active", all || state.activeTab === "fft");
+    updateAll();
+  });
+});
+
+$("lpfType").addEventListener("change", e => { state.lpfType = e.target.value; saveSettings(); updateAll(); });
+$("medianWin").addEventListener("change", e => { state.medianWin = parseInt(e.target.value) || 0; saveSettings(); updateAll(); });
+
+$("fcSlider").addEventListener("input", e => {
+  const fc = Math.pow(10, parseFloat(e.target.value));
+  state.fc = fc;
+  $("fcInput").value = fc < 1 ? fc.toFixed(3) : fc.toFixed(2);
+  saveSettings();
+  updateAll();
+});
+$("fcInput").addEventListener("input", e => {
+  const v = parseFloat(e.target.value);
+  if (v > 0) {
+    state.fc = v;
+    $("fcSlider").value = Math.max(-2, Math.min(parseFloat($("fcSlider").max), Math.log10(v)));
+    saveSettings();
+    updateAll();
+  }
+});
+
+$("tsInput").addEventListener("input", e => {
+  const v = parseFloat(e.target.value);
+  if (v > 0) {
+    state.ts = v;
+    const nyq = (1 / v) / 2;
+    $("fcSlider").max = Math.log10(Math.max(0.1, nyq)).toFixed(5);
+    $("fcInput").max = nyq;
+    saveSettings();
+    updateAll();
+  }
+});
+
+$("maSlider").addEventListener("input", e => {
+  const v = parseInt(e.target.value);
+  state.maN = Number.isFinite(v) ? Math.max(0, v) : 0;
+  $("maInput").value = state.maN;
+  saveSettings();
+  updateAll();
+});
+$("maInput").addEventListener("input", e => {
+  const v = parseInt(e.target.value);
+  if (Number.isFinite(v) && v >= 0) {
+    state.maN = v;
+    $("maSlider").value = Math.min(1000, v);
+    saveSettings();
+    updateAll();
+  }
+});
+
+["maSource", "chkRaw", "chkLpf", "chkMov", "trStart", "trEnd", "histBins", "histSameAxis", "fftSize", "fftWindow", "fftScale", "fftMaxFreq", "fftZeroDc"]
+  .forEach(id => $(id).addEventListener("input", () => {
+    state.maSource = $("maSource").value;
+    saveSettings();
+    updateAll();
+  }));
+
+function setRoiMode(mode) {
+  state.roiMode = mode;
+  $("btnRoiFull").classList.toggle("active", mode === "full");
+  $("btnRoiRange").classList.toggle("active", mode === "range");
+  $("roiRangeInputs").style.display = mode === "range" ? "block" : "none";
+  $("roiFullHint").style.display = mode === "full" ? "block" : "none";
+  updateAll();
+}
+$("btnRoiFull").addEventListener("click", () => setRoiMode("full"));
+$("btnRoiRange").addEventListener("click", () => setRoiMode("range"));
+$("roiStart").addEventListener("input", () => { state.roiStart = parseInt($("roiStart").value) || 0; updateAll(); });
+$("roiEnd").addEventListener("input", () => { state.roiEnd = parseInt($("roiEnd").value) || state.raw.length; updateAll(); });
+
+function bindFileDrop(el) {
+  el.addEventListener("click", () => $("fileInput").click());
+  el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("drag"); });
+  el.addEventListener("dragleave", () => el.classList.remove("drag"));
+  el.addEventListener("drop", e => {
+    e.preventDefault(); el.classList.remove("drag");
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+}
+bindFileDrop($("dropzone"));
+bindFileDrop($("emptyState"));
+$("fileInput").addEventListener("change", e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+  e.target.value = "";
+});
+
+// XLSX Modal
+$("btnCloseXlsx").addEventListener("click", () => $("xlsxModal").classList.remove("open"));
+$("btnCancelXlsx").addEventListener("click", () => $("xlsxModal").classList.remove("open"));
+$("btnApplyXlsx").addEventListener("click", async () => {
+  $("xlsxModal").classList.remove("open");
+  await loadXlsxSheet(parseInt($("xlsxSheetSelect").value));
+});
+
+// CSV Export
+$("btnExportCsv").addEventListener("click", () => {
+  if (state.raw.length === 0) return;
+  const colLabel = state.columns[state.activeColIdx]?.label || "RAW";
+  const lines = [`Time_s,${colLabel}_RAW,${colLabel}_LPF,${colLabel}_LPF_MovAvg`];
+  for (let i = 0; i < state.raw.length; i++) {
+    const mv = Number.isNaN(state.mov[i]) ? "" : state.mov[i].toFixed(6);
+    lines.push(`${(i * state.ts).toFixed(4)},${state.raw[i].toFixed(6)},${state.lpf[i].toFixed(6)},${mv}`);
+  }
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  const safeName = colLabel.replace(/[^a-zA-Z0-9_-]/g, "_");
+  a.download = `${safeName}_${state.lpfType}_fc${state.fc}Hz_ma${state.maN}.csv`;
+  a.click();
+});
+
+window.addEventListener("resize", () => { if (state.raw.length > 0) updateAll(); });
+
+// Boot
+loadSettings();
+updateAll();
+</script>
+</body>
+</html>
